@@ -1237,7 +1237,13 @@
           if (!activeScreen?.classList.contains("active")) return;
           if (event.source !== iframe.contentWindow) return;
 
-          const { action, slotDate, slotName, tripId } = event.data;
+          const {
+            action,
+            slotDate,
+            slotName,
+            tripId,
+            sotaventoBlocked
+          } = event.data;
 
           const sendResult = result => {
             iframe.contentWindow.postMessage({
@@ -1296,14 +1302,13 @@
               "border:1px solid #d9e0e3;border-radius:8px;" +
               "background:#fff;font-size:15px;";
 
-            const choices = slotName === "morning"
-              ? [
-                  ["north", "North Fuerteventura"],
-                  ["sotavento", "Sotavento"]
-                ]
-              : [
-                  ["north", "North Fuerteventura"]
-                ];
+            const choices = [
+              ["north", "North Fuerteventura"]
+            ];
+
+            if (slotName === "morning" && sotaventoBlocked === false) {
+              choices.push(["sotavento", "Sotavento"]);
+            }
 
             choices.forEach(([value, label]) => {
               const option = document.createElement("option");
@@ -9141,15 +9146,20 @@ async function downloadGuestBookingPDF() {
         const dialog = document.getElementById("nomad-confirm-dialog");
         const titleEl = document.getElementById("nomad-confirm-title");
         const detailsEl = document.getElementById("nomad-confirm-details");
-    
+
+        if (!dialog || !titleEl || !detailsEl || dialog.open) {
+          resolve(false);
+          return;
+        }
+
         titleEl.textContent = title;
         detailsEl.textContent = details;
         dialog.returnValue = "";
-    
+
         dialog.addEventListener("close", function onClose() {
           resolve(dialog.returnValue === "ok");
         }, { once: true });
-    
+
         dialog.showModal();
       });
     }
