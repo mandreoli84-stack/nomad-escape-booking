@@ -179,6 +179,21 @@
   let requestRunning = false;
   let lastUpdate = null;
   let loadError = false;
+  let manualOpenCloseRunning = false;
+
+  function getManualTrip(k, slot) {
+    return getTrips(k, slot).find(trip =>
+      trip.availability_override === 'open'
+    ) || null;
+  }
+
+  function slotHasReservations(k, slot) {
+    return getTrips(k, slot).some(trip =>
+      Number(trip.confirmed_seats || 0) +
+      Number(trip.pending_seats || 0) +
+      Number(trip.held_seats || 0) > 0
+    );
+  }
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, ch => ({
@@ -209,10 +224,25 @@
   }
 
   function getTrips(k, slot) {
-    return trips.filter(trip => {
-      const location = tripLocation(trip);
-      return location.date === k && location.slot === slot;
-    });
+    return trips
+      .filter(trip => {
+        const location = tripLocation(trip);
+        return location.date === k && location.slot === slot;
+      })
+      .map(trip => {
+        const detail = slotDetails.find(item =>
+          item.starts_at === trip.starts_at &&
+          item.service_key === trip.service_key
+        );
+
+        return {
+          ...trip,
+          trip_id: detail?.trip_id || trip.id || null,
+          availability_override:
+            detail?.availability_override || 'auto',
+          occupied_slots: detail?.occupied_slots || []
+        };
+      });
   }
     
   function getContinuingTrips(k, slot) {
@@ -562,8 +592,52 @@
       return;
     }
 
+    const manualButton = event.target.closest('[data-manual-trip]');
+
+    if (manualButton) {
+      if (
+        manualButton.disabled ||
+        manualOpenCloseRunning ||
+        dayLockRunning ||
+        slotLockRunning ||
+        !loaded ||
+        loadError
+      ) return;
+
+      const action = manualButton.dataset.manualTrip;
+      const slotDate = manualButton.dataset.slotDate;
+      const slotName = manualButton.dataset.slotName;
+      const tripId = manualButton.dataset.tripId || null;
+
+      if (!['open', 'close'].includes(action)) return;
+      if (!['morning', 'arvo', 'night'].includes(slotName)) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
+      if (slotDate < canaryToday()) return;
+      if (action === 'close' && !tripId) return;
+
+      manualOpenCloseRunning = true;
+
+      window.parent.postMessage({
+        type: 'NEF_V4_MANUAL_TRIP',
+        action,
+        slotDate,
+        slotName,
+        tripId
+      }, '*');
+
+      return;
+    }
+
     const button = event.target.closest('[data-slot-lock]');
-    if (!button || dayLockRunning || slotLockRunning || !loaded || loadError) return;
+    if (
+      !button ||
+      dayLockRunning ||
+      slotLockRunning ||
+      manualOpenCloseRunning ||
+      !loaded ||
+      loadError
+    ) return;
+     
     const action = button.dataset.slotLock;
     const slotDate = button.dataset.slotDate;
     const slotName = button.dataset.slotName;
@@ -581,6 +655,46 @@
       slotDate,
       slotName
     }, '*');
+  });
+
+    window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    if (event.data?.type !== 'NEF_V4_MANUAL_TRIP_RESULT') return;
+
+    manualOpenCloseRunning = false;
+
+    if (event.data.cancelled) return;
+
+    if (!event.data.success) {
+      const message = String(event.data.message || '');
+
+      if (message.includes('ACTIVE_BOOKINGS') ||
+          message.includes('VEHICLE_BOOKING_CONFLICT')) {
+        alert(
+          'OPERATION NOT ALLOWED\n\n' +
+          'This departure contains active reservations.'
+        );
+      } else if (message.includes('VEHICLE_SLOT_LOCKED')) {
+        alert(
+          'OPERATION NOT ALLOWED\n\n' +
+          'This time slot is manually locked.'
+        );
+      } else if (message.includes('MANUAL_OPENING_CONFLICT')) {
+        alert(
+          'OPERATION NOT ALLOWED\n\n' +
+          'Another manually opened departure occupies this time slot.'
+        );
+      } else {
+        alert(
+          'OPERATION FAILED\n\n' +
+          (message || 'Please try again.')
+        );
+      }
+      return;
+    }
+
+    requestRunning = false;
+    requestData();
   });
 
   window.addEventListener('message', event => {
