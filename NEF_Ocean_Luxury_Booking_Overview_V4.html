@@ -189,7 +189,6 @@
 
   function slotHasReservations(k, slot) {
     const departures = getTrips(k, slot);
-
     const continuing = getContinuingTrips(k, slot);
 
     const hasBookings = departures.some(trip =>
@@ -198,9 +197,23 @@
       Number(trip.held_seats || 0) > 0
     );
 
-    return hasBookings || continuing.length > 0;
-  }
+    const hasProtectedContinuation = continuing.some(item => {
+      const trip = trips.find(t =>
+        (t.trip_id || t.id) === item.trip_id
+      );
 
+      if (!trip) return true;
+
+      return (
+        Number(trip.confirmed_seats || 0) +
+        Number(trip.pending_seats || 0) +
+        Number(trip.held_seats || 0) > 0 ||
+        item.availability_override === 'open'
+      );
+    });
+
+    return hasBookings || hasProtectedContinuation;
+  }
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, ch => ({
       '&': '&amp;',
@@ -237,11 +250,15 @@
       })
       .map(trip => {
         const detail = slotDetails.find(item => {
+          const baseTripId = trip.trip_id || trip.id;
+
           if (
             item.trip_id &&
-            trip.id &&
-            item.trip_id === trip.id
+            baseTripId &&
+            item.trip_id === baseTripId
           ) {
+            return true;
+          }
             return true;
           }
 
@@ -258,7 +275,7 @@
 
         return {
           ...trip,
-          trip_id: detail?.trip_id || trip.id || null,
+          trip_id: detail?.trip_id || trip.trip_id || trip.id || null,
           availability_override:
             detail?.availability_override || 'auto',
           occupied_slots: detail?.occupied_slots || []
@@ -342,6 +359,10 @@
     }
 
     if (!list.length && continuing.length) {
+      const canManualOpen =
+        k >= canaryToday() &&
+        !slotHasReservations(k, slot);
+
       return continuing.map(trip => `
         <div class="slot">
           <span class="state open">
@@ -352,6 +373,13 @@
             From ${escapeHtml(trip.departure_time)}
           </div>
           <div class="slot-actions">
+            <button class="mini-lock"
+              data-manual-trip="open"
+              data-slot-date="${k}"
+              data-slot-name="${slot}"
+              ${canManualOpen ? '' : 'disabled'}>
+              OPEN
+            </button>
             <button class="mini-lock" disabled>LOCK</button>
           </div>
         </div>
@@ -415,7 +443,7 @@
             ${
               k < canaryToday() ||
               occupied > 0 ||
-              continuing.length > 0 ||
+              slotHasReservations(k, slot) ||
               (trip.availability_override === 'open' && !trip.trip_id)
                 ? 'disabled'
                 : ''
