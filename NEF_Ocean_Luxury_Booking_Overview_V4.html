@@ -679,6 +679,10 @@
         if (!manualTrip || manualTrip.trip_id !== tripId) return;
       }
 
+      const sotaventoBlocked =
+        slotName === 'morning' &&
+        slotHasReservations(slotDate, 'arvo');
+
       manualOpenCloseRunning = true;
 
       window.parent.postMessage({
@@ -686,9 +690,10 @@
         action,
         slotDate,
         slotName,
-        tripId
+        tripId,
+        sotaventoBlocked
       }, '*');
-
+       
       return;
     }
 
