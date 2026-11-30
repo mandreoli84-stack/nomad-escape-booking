@@ -1260,10 +1260,111 @@
           }
 
           if (action === "open") {
-            sendResult({
-              success: false,
-              message: "OPEN_SELECTION_NOT_CONFIGURED"
+            const times = {
+              morning: "09:30",
+              arvo: "14:30",
+              night: "19:30"
+            };
+
+            const dialog = document.getElementById(
+              "nomad-confirm-dialog"
+            );
+            const title = document.getElementById(
+              "nomad-confirm-title"
+            );
+            const details = document.getElementById(
+              "nomad-confirm-details"
+            );
+
+            if (!dialog || !title || !details || dialog.open) {
+              sendResult({
+                success: false,
+                message: "OPEN_DIALOG_UNAVAILABLE"
+              });
+              return;
+            }
+
+            title.textContent = "MANUAL OPEN";
+            details.textContent =
+              `Date: ${slotDate}\n` +
+              `Time: ${times[slotName]}\n\n` +
+              "Choose your experience:";
+
+            const select = document.createElement("select");
+            select.style.cssText =
+              "width:100%;padding:12px;margin-top:12px;" +
+              "border:1px solid #d9e0e3;border-radius:8px;" +
+              "background:#fff;font-size:15px;";
+
+            const choices = slotName === "morning"
+              ? [
+                  ["north", "North Fuerteventura"],
+                  ["sotavento", "Sotavento"]
+                ]
+              : [
+                  ["north", "North Fuerteventura"]
+                ];
+
+            choices.forEach(([value, label]) => {
+              const option = document.createElement("option");
+              option.value = value;
+              option.textContent = label;
+              select.appendChild(option);
             });
+
+            details.appendChild(select);
+            dialog.returnValue = "";
+
+            const approved = await new Promise(resolve => {
+              dialog.addEventListener("close", () => {
+                resolve(dialog.returnValue === "ok");
+              }, { once: true });
+
+              dialog.showModal();
+            });
+
+            const serviceKey = select.value;
+
+            if (!approved) {
+              sendResult({ success: false, cancelled: true });
+              return;
+            }
+
+            try {
+              const { data: { user }, error: authError } =
+                await supabaseClient.auth.getUser();
+
+              if (authError || !user) {
+                throw new Error("Admin login required");
+              }
+
+              const { data: isAdmin, error: adminError } =
+                await supabaseClient.rpc("is_vanbooking_admin");
+
+              if (adminError || isAdmin !== true) {
+                throw new Error("Admin access denied");
+              }
+
+              const { data, error } = await supabaseClient.rpc(
+                "admin_open_trip_manually",
+                {
+                  p_service_key: serviceKey,
+                  p_date: slotDate,
+                  p_time: times[slotName] + ":00"
+                }
+              );
+
+              if (error) throw error;
+
+              sendResult({ success: true });
+
+            } catch (error) {
+              sendResult({
+                success: false,
+                message: error.message || "Manual OPEN failed"
+              });
+            }
+
             return;
           }
 
