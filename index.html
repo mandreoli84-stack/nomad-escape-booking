@@ -1303,7 +1303,7 @@
               "background:#fff;font-size:15px;";
 
             const choices = [
-              ["north", "North Fuerteventura"]
+              ["north_fuerteventura", "North Fuerteventura"]
             ];
 
             if (slotName === "morning" && sotaventoBlocked === false) {
@@ -1361,7 +1361,17 @@
 
               if (error) throw error;
 
-              sendResult({ success: true });
+              if (
+                data?.result !== "OPENED" ||
+                !data?.trip_id
+              ) {
+                throw new Error("INVALID_OPEN_RESPONSE");
+              }
+
+              sendResult({
+                success: true,
+                tripId: data.trip_id
+              });
 
             } catch (error) {
               sendResult({
