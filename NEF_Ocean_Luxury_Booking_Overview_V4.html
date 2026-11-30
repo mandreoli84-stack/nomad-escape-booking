@@ -188,11 +188,17 @@
   }
 
   function slotHasReservations(k, slot) {
-    return getTrips(k, slot).some(trip =>
+    const departures = getTrips(k, slot);
+
+    const continuing = getContinuingTrips(k, slot);
+
+    const hasBookings = departures.some(trip =>
       Number(trip.confirmed_seats || 0) +
       Number(trip.pending_seats || 0) +
       Number(trip.held_seats || 0) > 0
     );
+
+    return hasBookings || continuing.length > 0;
   }
 
   function escapeHtml(value) {
@@ -230,10 +236,25 @@
         return location.date === k && location.slot === slot;
       })
       .map(trip => {
-        const detail = slotDetails.find(item =>
-          item.starts_at === trip.starts_at &&
-          item.service_key === trip.service_key
-        );
+        const detail = slotDetails.find(item => {
+          if (
+            item.trip_id &&
+            trip.id &&
+            item.trip_id === trip.id
+          ) {
+            return true;
+          }
+
+          const tripTime = Date.parse(trip.starts_at);
+          const detailTime = Date.parse(item.starts_at);
+
+          return (
+            item.service_key === trip.service_key &&
+            Number.isFinite(tripTime) &&
+            Number.isFinite(detailTime) &&
+            tripTime === detailTime
+          );
+        });
 
         return {
           ...trip,
@@ -638,6 +659,25 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
       if (slotDate < canaryToday()) return;
       if (action === 'close' && !tripId) return;
+
+      // Never manually open or close a slot with reservations
+      // or a continuing tour occupying the same time band.
+      if (slotHasReservations(slotDate, slotName)) return;
+
+      // A manually locked slot must be unlocked first.
+      const manuallyLocked = manualLocks.some(lock =>
+        lock.slot_date === slotDate &&
+        lock.slot_name === slotName
+      );
+
+      if (manuallyLocked) return;
+
+      // CLOSE is allowed only for the selected manual departure.
+      if (action === 'close') {
+        const manualTrip = getManualTrip(slotDate, slotName);
+
+        if (!manualTrip || manualTrip.trip_id !== tripId) return;
+      }
 
       manualOpenCloseRunning = true;
 
