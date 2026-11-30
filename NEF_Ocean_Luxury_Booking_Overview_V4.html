@@ -345,10 +345,17 @@
         <div class="seat-dots">${seatDots(0, 0, 0, 0, 0)}</div>
         <div class="slot-actions">
           <button class="mini-lock"
+            data-manual-trip="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}"
+            ${k < canaryToday() ? 'disabled' : ''}>
+            OPEN
+          </button>
+          <button class="mini-lock"
             data-slot-lock="lock"
             data-slot-date="${k}"
             data-slot-name="${slot}"
-            ${k < todayKey ? 'disabled' : ''}>
+            ${k < canaryToday() ? 'disabled' : ''}>
             🔒 LOCK
           </button>
         </div>
@@ -375,15 +382,32 @@
              aria-label="${confirmed} confirmed, ${pending} pending, ${held} held, ${free} available">
           ${seatDots(confirmed, pending, held, free, capacity)}
         </div>
-        <div class="slot-actions">
+          <div class="slot-actions">
           <span>${time.hour}:${time.minute}</span>
           <button class="mini-lock"
-           data-slot-lock="lock"
-           data-slot-date="${k}"
-           data-slot-name="${slot}"
-           ${k < todayKey || occupied > 0 || continuing.length > 0
-             ? 'disabled'
-             : ''}>
+            data-manual-trip="${
+              trip.availability_override === 'open' ? 'close' : 'open'
+            }"
+            data-slot-date="${k}"
+            data-slot-name="${slot}"
+            data-trip-id="${escapeHtml(trip.trip_id || '')}"
+            ${
+              k < canaryToday() ||
+              occupied > 0 ||
+              continuing.length > 0 ||
+              (trip.availability_override === 'open' && !trip.trip_id)
+                ? 'disabled'
+                : ''
+            }>
+            ${trip.availability_override === 'open' ? 'CLOSE' : 'OPEN'}
+          </button>
+          <button class="mini-lock"
+            data-slot-lock="lock"
+            data-slot-date="${k}"
+            data-slot-name="${slot}"
+            ${k < canaryToday() || occupied > 0 || continuing.length > 0
+              ? 'disabled'
+              : ''}>
             🔒 LOCK
           </button>
         </div>
