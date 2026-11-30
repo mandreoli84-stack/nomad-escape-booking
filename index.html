@@ -5645,9 +5645,6 @@ async function checkBusinessPassword() {
       const seats = available;
       booking.seatsAvailable = seats;
 
-      document.getElementById("date-seats").textContent =
-        seats + (seats === 1 ? " seat left" : " seats left");
-
       if (!data || data.title !== booking.tour || seats <= 0) {
         alert(
           "Unfortunately, this date is now fully booked. " +
