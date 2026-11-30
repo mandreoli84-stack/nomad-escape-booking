@@ -2981,8 +2981,10 @@
 
     <div class="selected-date">
       <div class="calendar-icon">▣</div>
-      <div>
-        <div class="date-main" id="selected-date-text">Select a date</div>
+      <div style="flex:1;min-width:0;">
+        <div class="date-main" id="selected-date-text">
+          Select a date
+        </div>
         <div class="seats-warning" id="date-seats"></div>
       </div>
     </div>
@@ -5266,32 +5268,21 @@ async function checkBusinessPassword() {
         hourCycle: "h23"
       }).format(new Date(value));
   
-    const departures = (booking.availableTrips || [])
+    const bookable = (booking.availableTrips || [])
       .filter(trip =>
         formatDate(trip.starts_at) === booking.date &&
         ["09:30", "14:30", "19:30"].includes(
           formatTime(trip.starts_at)
-        )
+        ) &&
+        Number.isFinite(Number(trip.seats_available)) &&
+        Number(trip.seats_available) > 0
       )
       .sort((a, b) =>
         new Date(a.starts_at) - new Date(b.starts_at)
       );
   
-    const bookable = departures.filter(trip =>
-      Number.isFinite(Number(trip.seats_available)) &&
-      Number(trip.seats_available) > 0
-    );
-  
-    const classicOnly =
-      bookable.length === 1 &&
-      formatTime(bookable[0].starts_at) === "09:30";
-  
     const previousId = booking.tripId;
-
-    if (previousId && !bookable.some(trip => trip.id === previousId)) {
-      booking.unavailableDepartureId = previousId;
-    }
-
+  
     function setTrip(trip) {
       booking.tripId = trip ? trip.id : "";
       booking.startsAt = trip ? trip.starts_at : null;
@@ -5301,81 +5292,100 @@ async function checkBusinessPassword() {
         : 0;
     }
   
-    if (classicOnly) {
-      const classic = bookable[0];
+    const previousTrip = bookable.find(
+      trip => trip.id === previousId
+    );
   
-      const previousDepartureLost =
-        Boolean(booking.unavailableDepartureId) ||
-        Boolean(previousId && previousId !== classic.id);
+    if (previousId && !previousTrip) {
+      booking.unavailableDepartureId = previousId;
+    }
   
-      setTrip(previousDepartureLost ? null : classic);
+    setTrip(previousTrip || null);
   
-      container.hidden = true;
-      select.replaceChildren(new Option("Select a departure", ""));
+    // Quick View: only bookable departures
+    dateSeats.hidden = false;
+    dateSeats.replaceChildren();
   
-      dateSeats.hidden = false;
+    if (bookable.length) {
+      const heading = document.createElement("div");
+      heading.textContent = "Available departures";
+      heading.style.cssText =
+        "font-size:13px;font-weight:700;color:#526b7a;" +
+        "margin-bottom:8px;";
   
-      if (previousDepartureLost) {
-        dateSeats.textContent =
-          "Your selected departure is no longer available. " +
-          "Please select the date again.";
-      } else {
-        const seats = booking.seatsAvailable;
-        dateSeats.textContent =
-          `${seats} ${seats === 1 ? "seat" : "seats"} left`;
-      }
-  
-    } else {
-      container.hidden = bookable.length === 0;
-      dateSeats.hidden = true;
-      dateSeats.textContent = "";
-  
-      select.replaceChildren(
-        new Option("Select a departure", "")
-      );
+      dateSeats.appendChild(heading);
   
       bookable.forEach(trip => {
+        const row = document.createElement("div");
         const seats = Number(trip.seats_available);
-        const time = formatTime(trip.starts_at);
   
-        select.add(new Option(
-          `${time} (${seats} ${seats === 1 ? "seat" : "seats"} left)`,
-          trip.id
-        ));
+        row.style.cssText =
+          "display:flex;justify-content:space-between;" +
+          "align-items:center;gap:12px;padding:8px 0;" +
+          "border-bottom:1px solid #dfe7e8;font-size:14px;";
+  
+        const time = document.createElement("span");
+        time.textContent = formatTime(trip.starts_at);
+        time.style.color = "#10233b";
+  
+        const availability = document.createElement("span");
+        availability.textContent =
+          `${seats} ${seats === 1 ? "seat" : "seats"} left`;
+        availability.style.color = "#238e92";
+  
+        row.append(time, availability);
+        dateSeats.appendChild(row);
       });
+    }
   
-      const previousTrip = bookable.find(
-        trip => trip.id === previousId
+    // Always require explicit selection
+    container.hidden = bookable.length === 0;
+  
+    select.replaceChildren(
+      new Option("Select a departure", "")
+    );
+  
+    bookable.forEach(trip => {
+      const seats = Number(trip.seats_available);
+  
+      select.add(new Option(
+        `${formatTime(trip.starts_at)} ` +
+        `(${seats} ${seats === 1 ? "seat" : "seats"} left)`,
+        trip.id
+      ));
+    });
+  
+    select.value = previousTrip ? previousTrip.id : "";
+  
+    if (booking.unavailableDepartureId) {
+      setTrip(null);
+      select.value = "";
+    }
+  
+    select.onchange = async function() {
+      if (guestHoldRequestId && !(await checkGuestHoldUnlock())) {
+        select.value = booking.tripId || "";
+        return;
+      }
+  
+      const trip = bookable.find(
+        item => item.id === select.value
       );
   
-      setTrip(previousTrip || null);
-      select.value = previousTrip ? previousTrip.id : "";
+      setTrip(trip || null);
   
-      select.onchange = async function () {
-        if (guestHoldRequestId && !(await checkGuestHoldUnlock())) {
-          select.value = booking.tripId || "";
-          return;
-        }
+      if (trip) {
+        booking.unavailableDepartureId = null;
+      }
   
-        const trip = bookable.find(
-          item => item.id === select.value
-        );
+      seatsLeft.textContent = trip
+        ? `${booking.seatsAvailable} ${
+            booking.seatsAvailable === 1 ? "seat" : "seats"
+          } left`
+        : "";
   
-        setTrip(trip || null);
-
-        if (trip) {
-          booking.unavailableDepartureId = null;
-        }
-
-        seatsLeft.textContent = trip
-          ? `${booking.seatsAvailable} ${
-              booking.seatsAvailable === 1 ? "seat" : "seats"
-            } left`
-          : "";
-  
-        continueButton.disabled = !trip;
-      };
-    }
+      continueButton.disabled = !trip;
+    };
   
     seatsLeft.textContent = booking.tripId
       ? `${booking.seatsAvailable} ${
@@ -5457,7 +5467,40 @@ async function checkBusinessPassword() {
     }
   }
 
-function renderCalendar() {
+  function renderCalendar() {
+    const canaryParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Atlantic/Canary",
+    year: "numeric",
+    month: "numeric"
+  }).formatToParts(new Date());
+
+  const currentYear = Number(
+    canaryParts.find(p => p.type === "year").value
+  );
+
+  const currentMonth = Number(
+    canaryParts.find(p => p.type === "month").value
+  ) - 1;
+
+  if (
+    calendarYear < currentYear ||
+    (calendarYear === currentYear &&
+     calendarMonth < currentMonth)
+  ) {
+    calendarYear = currentYear;
+    calendarMonth = currentMonth;
+  }
+
+  const prev = document.getElementById("calendar-prev");
+
+  const atCurrentMonth =
+    calendarYear === currentYear &&
+    calendarMonth === currentMonth;
+
+  prev.style.opacity = atCurrentMonth ? "0.25" : "1";
+  prev.style.pointerEvents = atCurrentMonth ? "none" : "auto";
+  prev.style.cursor = atCurrentMonth ? "default" : "pointer";
+  prev.setAttribute("aria-disabled", String(atCurrentMonth));
   const monthDate = new Date(calendarYear, calendarMonth, 1);
   const daysContainer = document.querySelector(".days");
 
@@ -5549,15 +5592,36 @@ function renderCalendar() {
 };
 
   document.getElementById("calendar-prev").onclick = function() {
-  calendarMonth--;
-
-  if (calendarMonth < 0) {
-    calendarMonth = 11;
-    calendarYear--;
-  }
-
-  renderCalendar();
-};
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      year: "numeric",
+      month: "numeric"
+    }).formatToParts(new Date());
+  
+    const currentYear = Number(
+      parts.find(p => p.type === "year").value
+    );
+    const currentMonth = Number(
+      parts.find(p => p.type === "month").value
+    ) - 1;
+  
+    if (
+      calendarYear < currentYear ||
+      (calendarYear === currentYear &&
+       calendarMonth <= currentMonth)
+    ) {
+      return;
+    }
+  
+    calendarMonth--;
+  
+    if (calendarMonth < 0) {
+      calendarMonth = 11;
+      calendarYear--;
+    }
+  
+    renderCalendar();
+  };
   
   async function continueFromDate() {
     const button = document.getElementById("date-continue");
