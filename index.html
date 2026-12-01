@@ -1292,8 +1292,7 @@
 
             title.textContent = "MANUAL OPEN";
             details.textContent =
-              `Date: ${slotDate}\n` +
-              `Time: ${times[slotName]}\n\n` +
+              `Date: ${slotDate}\n\n` +
               "Choose your experience:";
 
             const select = document.createElement("select");
@@ -1306,7 +1305,10 @@
               ["north_fuerteventura", "North Fuerteventura"]
             ];
 
-            if (slotName === "morning" && sotaventoBlocked === false) {
+            if (
+              slotName !== "night" &&
+              sotaventoBlocked === false
+            ) {
               choices.push(["sotavento", "Sotavento"]);
             }
 
@@ -1317,7 +1319,32 @@
               select.appendChild(option);
             });
 
-            details.appendChild(select);
+            const timeLabel = document.createElement("label");
+            timeLabel.textContent = "Departure time";
+            timeLabel.style.cssText =
+              "display:block;margin-top:16px;" +
+              "font-size:13px;font-weight:600;";
+
+            const timeInput = document.createElement("input");
+            timeInput.type = "time";
+            timeInput.value = times[slotName];
+            timeInput.step = "60";
+            timeInput.required = true;
+            timeInput.style.cssText =
+              "width:100%;padding:12px;margin-top:7px;" +
+              "border:1px solid #d9e0e3;border-radius:8px;" +
+              "background:#fff;font-size:16px;";
+
+            const limits = {
+              morning: ["00:00", "11:59"],
+              arvo: ["12:00", "16:59"],
+              night: ["17:00", "23:59"]
+            };
+
+            timeInput.min = limits[slotName][0];
+            timeInput.max = limits[slotName][1];
+
+            details.append(select, timeLabel, timeInput);
             dialog.returnValue = "";
 
             const approved = await new Promise(resolve => {
@@ -1329,9 +1356,24 @@
             });
 
             const serviceKey = select.value;
+            const departureTime = timeInput.value;
 
             if (!approved) {
               sendResult({ success: false, cancelled: true });
+              return;
+            }
+
+            if (
+              !/^\d{2}:\d{2}$/.test(departureTime) ||
+              departureTime < limits[slotName][0] ||
+              departureTime > limits[slotName][1] ||
+              (serviceKey === "sotavento" &&
+               departureTime >= "17:00")
+            ) {
+              sendResult({
+                success: false,
+                message: "INVALID_DEPARTURE"
+              });
               return;
             }
 
@@ -1355,7 +1397,7 @@
                 {
                   p_service_key: serviceKey,
                   p_date: slotDate,
-                  p_time: times[slotName] + ":00"
+                  p_time: departureTime + ":00"
                 }
               );
 
@@ -5484,7 +5526,7 @@ async function checkBusinessPassword() {
     const bookable = (booking.availableTrips || [])
       .filter(trip =>
         formatDate(trip.starts_at) === booking.date &&
-        ["09:30", "14:30", "19:30"].includes(
+        /^\d{2}:\d{2}$/.test(
           formatTime(trip.starts_at)
         ) &&
         Number.isFinite(Number(trip.seats_available)) &&
