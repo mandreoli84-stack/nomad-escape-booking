@@ -457,12 +457,13 @@
             }"
             data-slot-date="${k}"
             data-slot-name="${slot}"
-            data-trip-id="${escapeHtml(trip.trip_id || '')}"
+            data-trip-id="${escapeHtml(trip.trip_id || trip.id || '')}"
             ${
               k < canaryToday() ||
               occupied > 0 ||
               slotHasReservations(k, slot) ||
-              (trip.availability_override === 'open' && !trip.trip_id)
+              (trip.availability_override === 'open' &&
+               !(trip.trip_id || trip.id))
                 ? 'disabled'
                 : ''
             }>
@@ -722,7 +723,9 @@
       if (action === 'close') {
         const manualTrip = getManualTrip(slotDate, slotName);
 
-        if (!manualTrip || manualTrip.trip_id !== tripId) return;
+        if (!manualTrip ||
+            String(manualTrip.trip_id || manualTrip.id || '') !== tripId
+        ) return;
       }
 
       const sotaventoBlocked =
