@@ -8868,6 +8868,13 @@ async function downloadGuestBookingPDF() {
         }
     
         document.getElementById("driver-date").value = driverToday();
+
+        document.querySelectorAll(
+          "#driver-bookings details[data-driver-group]"
+        ).forEach(folder => {
+          folder.open = false;
+        });
+
         showScreen("screen-admin-driver");
         await loadDriverBookings();
       } catch (e) {
