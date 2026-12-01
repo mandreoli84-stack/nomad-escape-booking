@@ -9196,11 +9196,25 @@ async function downloadGuestBookingPDF() {
 
           const phone = String(b.customer_phone || "").trim();
           const phoneDigits = phone.replace(/\D/g, "");
-          const phoneLink = phoneDigits
-            ? `<a href="tel:+${phoneDigits}"
-                  style="color:#246B80;font-weight:700;
-                         text-decoration:underline;">
-                 ${driverEscape(phone)}
+          const validPhone = phoneDigits.length >= 7 &&
+                             phoneDigits.length <= 15;
+
+          const phoneLink = validPhone
+            ? `<a href="https://wa.me/${phoneDigits}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style="display:block;
+                         margin-top:8px;
+                         padding:12px;
+                         background:#e2f5e9;
+                         border:1px solid #16834a;
+                         border-radius:8px;
+                         color:#16834a;
+                         font-size:14px;
+                         font-weight:700;
+                         text-align:center;
+                         text-decoration:none;">
+                 💬 WHATSAPP: ${driverEscape(phone)}
                </a>`
             : "Not specified";
     
