@@ -276,44 +276,60 @@
       font-weight: 700;
     }
 
+    /* NEF — Calendario settimanale definitivo */
     .weekdays,
     .days {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       text-align: center;
-      gap: 8px 2px;
+      gap: 3px;
     }
-
+    
     .weekdays {
       font-size: 13px;
       font-weight: 600;
       color: #6f7d89;
-      margin-bottom: 12px;
+      margin-bottom: 24px;
     }
-
+    
+    .days {
+      margin-top: 8px;
+    }
+    
     .day {
-      height: 38px;
+      width: min(68px, 100%);
+      aspect-ratio: 1 / 1;
+      height: auto;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
+      margin: auto;
+      font-size: clamp(17px, 5.2vw, 32px);
       font-weight: 600;
       border-radius: 50%;
+      touch-action: manipulation;
     }
-
+    
     .day.available {
       cursor: pointer;
     }
-
+    
     .day.selected {
-      width: 31px;
-      margin: auto;
       background: #329da2;
       color: white;
     }
-
+    
     .day.muted {
       color: #c4ccd1;
+    }
+    
+    #screen-date .calendar-header {
+      gap: 8px;
+    }
+    
+    #screen-date #calendar-month {
+      text-align: center;
+      font-size: 15px;
     }
 
     .selected-date {
@@ -3193,50 +3209,8 @@
     <span id="calendar-next">›</span>
   </div>
 
-    <div class="weekdays">
-      <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div>
-      <div>Fri</div><div>Sat</div><div>Sun</div>
-    </div>
-
-    <div class="days">
-      <div></div><div></div><div></div>
-      <div class="day muted">1</div>
-      <div class="day muted">2</div>
-      <div class="day muted">3</div>
-      <div class="day muted">4</div>
-
-      <div class="day muted">5</div>
-      <div class="day muted">6</div>
-      <div class="day muted">7</div>
-      <div class="day muted">8</div>
-      <div class="day muted">9</div>
-      <div class="day muted">10</div>
-      <div class="day muted">11</div>
-
-      <div class="day muted">12</div>
-      <div class="day muted">13</div>
-      <div class="day muted">14</div>
-      <div class="day muted">15</div>
-      <div class="day muted">16</div>
-      <div class="day muted">17</div>
-      <div class="day muted">18</div>
-
-      <div class="day muted">19</div>
-      <div class="day available" onclick="chooseDate(20)">20</div>
-      <div class="day available" onclick="chooseDate(21)">21</div>
-      <div class="day muted">22</div>
-      <div class="day muted">23</div>
-      <div class="day muted">24</div>
-      <div class="day muted">25</div>
-
-      <div class="day muted">26</div>
-      <div class="day muted">27</div>
-      <div class="day muted">28</div>
-      <div class="day muted">29</div>
-      <div class="day muted">30</div>
-      <div class="day muted">31</div>
-    </div>
-
+    <div class="weekdays"></div>
+    <div class="days"></div>
     <div class="selected-date">
       <div style="flex:1;min-width:0;">
         <div class="date-main" id="selected-date-text">
@@ -3264,7 +3238,6 @@
     </div>
 
   </section>
-
 
   <!-- SCREEN 3 -->
   <section class="screen" id="screen-people">
@@ -5711,172 +5684,155 @@ async function checkBusinessPassword() {
         canaryDate.find(part => part.type === "year").value
       );
 
-        document.querySelectorAll(".day.available").forEach(day => {
-          if (
-            Number(day.textContent.trim()) === selectedDay &&
-            selectedMonth === calendarMonth &&
-            selectedYear === calendarYear
-          ) {
-            day.classList.add("selected");
-          }
-        });
-      }
+      const selectedDateKey = [
+        selectedYear,
+        String(selectedMonth + 1).padStart(2, "0"),
+        String(selectedDay).padStart(2, "0")
+      ].join("-");
+      
+      document.querySelectorAll(".day.available").forEach(day => {
+        day.classList.toggle(
+          "selected",
+          day.dataset.date === selectedDateKey
+        );
+      });
     }
   }
 
-  function renderCalendar() {
-    const canaryParts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Atlantic/Canary",
-    year: "numeric",
-    month: "numeric"
-  }).formatToParts(new Date());
-
-  const currentYear = Number(
-    canaryParts.find(p => p.type === "year").value
-  );
-
-  const currentMonth = Number(
-    canaryParts.find(p => p.type === "month").value
-  ) - 1;
-
-  if (
-    calendarYear < currentYear ||
-    (calendarYear === currentYear &&
-     calendarMonth < currentMonth)
-  ) {
-    calendarYear = currentYear;
-    calendarMonth = currentMonth;
-  }
-
-  const prev = document.getElementById("calendar-prev");
-
-  const atCurrentMonth =
-    calendarYear === currentYear &&
-    calendarMonth === currentMonth;
-
-  prev.style.opacity = atCurrentMonth ? "0.25" : "1";
-  prev.style.pointerEvents = atCurrentMonth ? "none" : "auto";
-  prev.style.cursor = atCurrentMonth ? "default" : "pointer";
-  prev.setAttribute("aria-disabled", String(atCurrentMonth));
-  const monthDate = new Date(calendarYear, calendarMonth, 1);
-  const daysContainer = document.querySelector(".days");
-
-  document.getElementById("calendar-month").textContent =
-    monthDate.toLocaleDateString("en-GB", {
-      month: "long",
-      year: "numeric"
-    });
-
-  daysContainer.innerHTML = "";
-
-  const firstDay = (monthDate.getDay() + 6) % 7;
-  const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
-
-  for (let i = 0; i < firstDay; i++) {
-    const emptyDay = document.createElement("div");
-    daysContainer.appendChild(emptyDay);
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    const dayElement = document.createElement("div");
-    dayElement.className = "day muted";
-    dayElement.textContent = day;
-
-  const tripsForDay = booking.availableTrips.filter(item => {
+  // NEF — Calendario settimanale Guest / Partner
+  let calendarWeekOffset = 0;
+  
+  function getCanaryCalendarToday() {
     const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date());
+  
+    const value = type =>
+      Number(parts.find(p => p.type === type).value);
+  
+    return new Date(Date.UTC(
+      value("year"),
+      value("month") - 1,
+      value("day")
+    ));
+  }
+  
+  function addCalendarDays(date, amount) {
+    return new Date(date.getTime() + amount * 86400000);
+  }
+  
+  function renderCalendar() {
+    const today = getCanaryCalendarToday();
+    const start = addCalendarDays(today, calendarWeekOffset * 7);
+    const end = addCalendarDays(start, 6);
+  
+    const formatRangeDate = date =>
+      date.toLocaleDateString("en-GB", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+  
+    document.getElementById("calendar-month").textContent =
+      formatRangeDate(start) + " – " + formatRangeDate(end);
+  
+    const prev = document.getElementById("calendar-prev");
+    const atFirstWeek = calendarWeekOffset === 0;
+  
+    prev.style.opacity = atFirstWeek ? "0.25" : "1";
+    prev.style.pointerEvents = atFirstWeek ? "none" : "auto";
+    prev.style.cursor = atFirstWeek ? "default" : "pointer";
+    prev.setAttribute("aria-disabled", String(atFirstWeek));
+  
+    const weekdays = document.querySelector("#screen-date .weekdays");
+    const daysContainer = document.querySelector("#screen-date .days");
+  
+    weekdays.innerHTML = "";
+    daysContainer.innerHTML = "";
+  
+    const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  
+    const tripDateFormatter = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Atlantic/Canary",
       year: "numeric",
       month: "numeric",
       day: "numeric"
-    }).formatToParts(new Date(item.starts_at));
+    });
   
-    const tripDay = Number(
-      parts.find(p => p.type === "day").value
-    );
+    for (let i = 0; i < 7; i++) {
+      const date = addCalendarDays(start, i);
   
-    const tripMonth = Number(
-      parts.find(p => p.type === "month").value
-    ) - 1;
+      const year = date.getUTCFullYear();
+      const month = date.getUTCMonth();
+      const day = date.getUTCDate();
+      const dateKey = date.toISOString().slice(0, 10);
   
-    const tripYear = Number(
-      parts.find(p => p.type === "year").value
-    );
+      const weekday = document.createElement("div");
+      weekday.textContent = names[date.getUTCDay()];
+      weekdays.appendChild(weekday);
   
-    return (
-      tripYear === calendarYear &&
-      tripMonth === calendarMonth &&
-      tripDay === day
-    );
-  });
+      const dayElement = document.createElement("div");
+      dayElement.className = "day muted";
+      dayElement.textContent = day;
+      dayElement.dataset.date = dateKey;
   
-  const hasAvailableDeparture = tripsForDay.some(
-    trip => Number(trip.seats_available) > 0
-  );
+      const tripsForDay = (booking.availableTrips || []).filter(item => {
+        const parts = tripDateFormatter.formatToParts(
+          new Date(item.starts_at)
+        );
   
-  if (hasAvailableDeparture) {
-    dayElement.classList.remove("muted");
-    dayElement.classList.add("available");
-    dayElement.setAttribute("onclick", `chooseDate(${day})`);
-  }
+        const value = type =>
+          Number(parts.find(p => p.type === type).value);
   
-  const calendarDayDate = new Date(
-    calendarYear, calendarMonth, day
-  );
-
-  const calendarDayLabel = calendarDayDate.toLocaleDateString(
-    "en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric"
+        return (
+          value("year") === year &&
+          value("month") === month + 1 &&
+          value("day") === day
+        );
+      });
+  
+      const available = tripsForDay.some(
+        trip => Number(trip.seats_available) > 0
+      );
+  
+      if (available) {
+        dayElement.classList.remove("muted");
+        dayElement.classList.add("available");
+  
+        dayElement.onclick = () => {
+          calendarYear = year;
+          calendarMonth = month;
+          chooseDate(day);
+        };
+      }
+  
+      const dateLabel = date.toLocaleDateString("en-GB", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+  
+      if (booking.date === dateLabel) {
+        dayElement.classList.add("selected");
+      }
+  
+      daysContainer.appendChild(dayElement);
     }
-  );
-
-  if (booking.date === calendarDayLabel) {
-    dayElement.classList.add("selected");
   }
-  daysContainer.appendChild(dayElement);
-  }
-}
+  
   document.getElementById("calendar-next").onclick = function() {
-  calendarMonth++;
-
-  if (calendarMonth > 11) {
-    calendarMonth = 0;
-    calendarYear++;
-  }
-
-  renderCalendar();
-};
-
+    calendarWeekOffset++;
+    renderCalendar();
+  };
+  
   document.getElementById("calendar-prev").onclick = function() {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Atlantic/Canary",
-      year: "numeric",
-      month: "numeric"
-    }).formatToParts(new Date());
-  
-    const currentYear = Number(
-      parts.find(p => p.type === "year").value
-    );
-    const currentMonth = Number(
-      parts.find(p => p.type === "month").value
-    ) - 1;
-  
-    if (
-      calendarYear < currentYear ||
-      (calendarYear === currentYear &&
-       calendarMonth <= currentMonth)
-    ) {
-      return;
-    }
-  
-    calendarMonth--;
-  
-    if (calendarMonth < 0) {
-      calendarMonth = 11;
-      calendarYear--;
-    }
-  
+    if (calendarWeekOffset === 0) return;
+    calendarWeekOffset--;
     renderCalendar();
   };
   
