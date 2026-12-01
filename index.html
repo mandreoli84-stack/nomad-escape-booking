@@ -9011,6 +9011,25 @@ async function downloadGuestBookingPDF() {
     
       const container = document.getElementById("driver-bookings");
 
+      if (!container.dataset.singleTourListener) {
+        container.dataset.singleTourListener = "true";
+
+        container.addEventListener("toggle", event => {
+          const opened = event.target;
+
+          if (
+            !opened.matches?.("details[data-driver-group]") ||
+            !opened.open
+          ) return;
+
+          container.querySelectorAll(
+            "details[data-driver-group]"
+          ).forEach(folder => {
+            if (folder !== opened) folder.open = false;
+          });
+        }, true);
+      }
+
       const expandedGroups = new Set(
         [...container.querySelectorAll("details[data-driver-group]")]
           .filter(el => el.open)
@@ -9078,10 +9097,9 @@ async function downloadGuestBookingPDF() {
             b => !!b.dropped_off_at
           );
 
-          const open = hadGroups
-            ? expandedGroups.has(groupId)
-            : !allCompleted;
-
+          const open = hadGroups &&
+            expandedGroups.has(groupId);
+          
           const departureTime = group.departure
             ? departureFormatter.format(new Date(group.departure))
             : "Time unavailable";
@@ -9115,7 +9133,23 @@ async function downloadGuestBookingPDF() {
                 ${allCompleted ? " · COMPLETED" : ""}
               </div>
             </summary>
-
+            
+            <div style="padding:12px 12px 0;">
+              <button
+                type="button"
+                class="secondary"
+                onclick="
+                  this.closest('details').open = false;
+                  document.getElementById('driver-bookings')
+                    .scrollIntoView({ behavior: 'smooth', block: 'start' });
+                "
+                style="width:100%;min-height:44px;
+                       border-radius:8px;
+                       font-size:14px;font-weight:700;">
+                ← BACK TO TOURS
+              </button>
+            </div>
+            
             <div style="padding:8px 12px;">
               ${group.bookings.map(b => {
           const paid = isPaid(b);
@@ -9178,8 +9212,15 @@ async function downloadGuestBookingPDF() {
                 ${driverEscape(sourceText)}
               </div>
 
-              <div style="font-size:12px;color:#617381;
-                          margin-top:5px;">
+              <div style="margin-top:12px;
+                          padding:12px;
+                          background:#e7f4f3;
+                          border:2px solid #246B80;
+                          border-radius:9px;
+                          color:#174e60;
+                          font-size:17px;
+                          font-weight:800;
+                          overflow-wrap:anywhere;">
                 BC: ${driverEscape(b.booking_code || "Not specified")}
               </div>
 
