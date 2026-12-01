@@ -127,6 +127,21 @@
 .week-grid .day.past-day .seat {
   opacity: 0.55;
 }
+
+/* Booking Overview V4 — calendar grid only */
+
+.week-grid .state.manual-on {
+  background: #dff4f7;
+  color: #167f98;
+}
+
+.week-grid .slot-actions .mini-lock.manual-close,
+.week-grid .slot-actions .mini-lock.locked {
+  background: #b42332;
+  border-color: #b42332;
+  color: #ffffff;
+}
+   
 </style>
 </head>
 <body>
@@ -406,7 +421,13 @@
 
     if (!list.length) {
       return `<div class="slot smart-closed">
-        <span class="state closed">${k < todayKey ? 'PAST DATE' : 'NO TOUR'}</span>
+        <span class="state closed">${
+          k < todayKey ? 'PAST DATE'
+          : slot === 'arvo' ? 'ARVO OFF'
+          : slot === 'night' ? 'NIGHT OFF'
+          : $('everyday').checked ? 'EVERYDAY OFF'
+          : 'CLASSIC OFF'
+        }</span>
         <div class="tour-name">No scheduled tour</div>
         <div class="seat-count">—</div>
         <div class="seat-dots">${seatDots(0, 0, 0, 0, 0)}</div>
@@ -440,9 +461,21 @@
       const full = free === 0;
 
       return `<div class="slot ${full ? 'smart-closed' : ''}">
-        <span class="state ${full ? 'closed' : 'open'}">
-          ${k < todayKey ? 'PAST DATE' : full ? 'FULL' : 'SCHEDULED'}
-        </span>
+        <span class="state ${
+           trip.availability_override === 'open' && k >= todayKey
+             ? 'manual-on'
+             : full ? 'closed' : 'open'
+         }">
+           ${
+             k < todayKey ? 'PAST DATE'
+             : trip.availability_override === 'open' ? 'MANUAL ON'
+             : full ? 'FULL'
+             : slot === 'arvo' ? 'ARVO ON'
+             : slot === 'night' ? 'NIGHT ON'
+             : $('everyday').checked ? 'EVERYDAY ON'
+             : 'CLASSIC ON'
+           }
+         </span>
         <div class="tour-name">${escapeHtml(trip.tour_title)}</div>
         <div class="seat-count">${occupied}/${capacity}</div>
         <div class="seat-dots"
@@ -451,7 +484,7 @@
         </div>
           <div class="slot-actions">
           <span>${time.hour}:${time.minute}</span>
-          <button class="mini-lock"
+          <button class="mini-lock ${trip.availability_override === 'open' ? 'manual-close' : ''}"
             data-manual-trip="${
               trip.availability_override === 'open' ? 'close' : 'open'
             }"
