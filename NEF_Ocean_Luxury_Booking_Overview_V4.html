@@ -705,7 +705,16 @@
         if (!manualTrip || manualTrip.trip_id !== tripId) return;
       }
 
-      p_time: departureTime + ":00"
+      const sotaventoBlocked =
+        slotName === 'night' ||
+        (
+          slotName === 'morning' &&
+          slotHasReservations(slotDate, 'arvo')
+        ) ||
+        (
+          slotName === 'arvo' &&
+          slotHasReservations(slotDate, 'night')
+        );
 
       manualOpenCloseRunning = true;
 
