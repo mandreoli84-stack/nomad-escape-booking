@@ -9009,15 +9009,115 @@ async function downloadGuestBookingPDF() {
         return isPaid(b) ? 2 : 1;
       };
     
-      const ordered = [...bookings].sort((a, b) =>
-        stage(a) - stage(b) ||
-        String(a.pickup_location || "").localeCompare(
-          String(b.pickup_location || "")
-        )
+      const container = document.getElementById("driver-bookings");
+
+      const expandedGroups = new Set(
+        [...container.querySelectorAll("details[data-driver-group]")]
+          .filter(el => el.open)
+          .map(el => el.dataset.driverGroup)
       );
-    
-      document.getElementById("driver-bookings").innerHTML =
-        ordered.map(b => {
+
+      const hadGroups =
+        container.querySelector("details[data-driver-group]") !== null;
+
+      const grouped = new Map();
+
+      bookings.forEach(b => {
+        const departure = b.starts_at
+          ? new Date(b.starts_at).getTime()
+          : 0;
+
+        const tour = String(
+          b.tour_name || b.service_type || "Tour"
+        );
+
+        const key = `${departure}|${tour}`;
+
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            key,
+            departure,
+            tour,
+            bookings: []
+          });
+        }
+
+        grouped.get(key).bookings.push(b);
+      });
+
+      const groups = [...grouped.values()].sort(
+        (a, b) =>
+          a.departure - b.departure ||
+          a.tour.localeCompare(b.tour)
+      );
+
+      groups.forEach(group => {
+        group.bookings.sort((a, b) =>
+          stage(a) - stage(b) ||
+          String(a.pickup_location || "").localeCompare(
+            String(b.pickup_location || "")
+          )
+        );
+      });
+
+      const departureFormatter = new Intl.DateTimeFormat(
+        "en-GB",
+        {
+          timeZone: "Atlantic/Canary",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23"
+        }
+      );
+
+      container.innerHTML =
+        groups.map(group => {
+          const groupId = encodeURIComponent(group.key);
+
+          const allCompleted = group.bookings.every(
+            b => !!b.dropped_off_at
+          );
+
+          const open = hadGroups
+            ? expandedGroups.has(groupId)
+            : !allCompleted;
+
+          const departureTime = group.departure
+            ? departureFormatter.format(new Date(group.departure))
+            : "Time unavailable";
+
+          const totalPax = pax(group.bookings);
+
+          return `
+          <details data-driver-group="${groupId}"
+                   ${open ? "open" : ""}
+                   style="margin:15px 0;
+                          border:1px solid #dce5e7;
+                          border-radius:12px;
+                          overflow:hidden;
+                          background:#ffffff;">
+
+            <summary style="cursor:pointer;
+                            padding:15px;
+                            background:#e7f4f3;
+                            color:#246B80;
+                            font-weight:800;
+                            line-height:1.6;">
+
+              🚐 ${driverEscape(group.tour)}
+              — ${driverEscape(departureTime)}
+
+              <div style="font-size:12px;
+                          color:#617381;
+                          font-weight:600;">
+                ${group.bookings.length} bookings ·
+                ${totalPax} passengers
+                ${allCompleted ? " · COMPLETED" : ""}
+              </div>
+            </summary>
+
+            <div style="padding:8px 12px;">
+              ${group.bookings.map(b => {
           const paid = isPaid(b);
           const checkedIn = !!b.checked_in_at;
           const droppedOff = !!b.dropped_off_at;
@@ -9050,9 +9150,18 @@ async function downloadGuestBookingPDF() {
           const pickup = driverEscape(
             b.pickup_location || "Not specified"
           );
-          const destination = driverEscape(
-            b.destination || "Not specified"
-          );
+
+          const destination = pickup;
+
+          const phone = String(b.customer_phone || "").trim();
+          const phoneDigits = phone.replace(/\D/g, "");
+          const phoneLink = phoneDigits
+            ? `<a href="tel:+${phoneDigits}"
+                  style="color:#246B80;font-weight:700;
+                         text-decoration:underline;">
+                 ${driverEscape(phone)}
+               </a>`
+            : "Not specified";
     
           return `
             <div class="panel"
@@ -9068,6 +9177,15 @@ async function downloadGuestBookingPDF() {
               <div class="helper">
                 ${driverEscape(sourceText)}
               </div>
+
+              <div style="font-size:12px;color:#617381;
+                          margin-top:5px;">
+                BC: ${driverEscape(b.booking_code || "Not specified")}
+              </div>
+
+              <div style="font-size:14px;margin-top:6px;">
+                📞 WhatsApp: ${phoneLink}
+              </div>
     
               <div style="margin-top:10px;line-height:1.7;">
                 <div>👥 <strong>${Number(b.passengers || 0)} PAX</strong></div>
@@ -9078,11 +9196,6 @@ async function downloadGuestBookingPDF() {
                 `}
     
                 ${!checkedIn ? `
-                  <div>💶 <strong>${
-                    !validBalance
-                      ? "Balance unavailable"
-                      : paid ? "€0.00 DUE" : driverMoney(amount) + " DUE"
-                  }</strong></div>
                   <div>📅 ${driverEscape(dateText)}</div>
                   <div>🚐 ${driverEscape(
                     b.tour_name || b.service_type || "Tour"
@@ -9148,6 +9261,12 @@ async function downloadGuestBookingPDF() {
                             font-size:13px;margin-top:8px;">
                   ✓ PAYMENT COMPLETED
                 </div>
+                <div style="margin-top:7px;font-size:14px;">
+                  💶 Balance paid:
+                  <strong>${validBalance
+                    ? driverMoney(amount)
+                    : "Not specified"}</strong>
+                </div>
               ` : ""}
 
               ${checkedIn && paid && !droppedOff ? `
@@ -9165,15 +9284,27 @@ async function downloadGuestBookingPDF() {
                   <div>✓ CHECK-IN COMPLETED</div>
                   ${paid ? `<div>✓ PAYMENT COMPLETED</div>` : ""}
                 </div>
-                ${!paid ? `
+
+                ${paid ? `
+                  <div style="margin-top:8px;font-size:14px;
+                              color:#246B80;">
+                    💶 Balance paid:
+                    <strong>${validBalance
+                      ? driverMoney(amount)
+                      : "Not specified"}</strong>
+                  </div>
+                ` : `
                   <div style="color:#c66a00;font-weight:700;">
                     ⚠ PAYMENT NOT RECORDED
                   </div>
-                ` : ""}
+                `}
               ` : ""}
             </div>
           `;
-        }).join("") ||
+        }).join("")}
+          </div>
+        </details>
+        `).join("") ||
         '<p class="helper">No bookings for this date.</p>';
     }
 
@@ -9241,6 +9372,8 @@ async function downloadGuestBookingPDF() {
       const approved = await driverConfirmAction(
         "CONFIRM CHECK IN",
         `Guest: ${b.customer_name || b.booking_code}\n` +
+        `BC: ${b.booking_code || "Not specified"}\n` +
+        `WhatsApp: ${b.customer_phone || "Not specified"}\n` +
         `Passengers: ${passengers}\n` +
         `Pickup: ${b.pickup_location || "Not specified"}`
       );
@@ -9311,9 +9444,13 @@ async function downloadGuestBookingPDF() {
         return;
       }
     
-      const approved = confirm(
+      const approved = await driverConfirmAction(
+        "CONFIRM DROP-OFF",
+        `Guest: ${b.customer_name || b.booking_code}\n` +
+        `BC: ${b.booking_code || "Not specified"}\n` +
+        `WhatsApp: ${b.customer_phone || "Not specified"}\n` +
         `Passengers: ${passengers}\n` +
-        `Destination: ${b.destination || "Not specified"}\n\n` +
+        `Drop-off: ${b.pickup_location || "Not specified"}\n\n` +
         "Confirm that all passengers have been dropped off?"
       );
     
@@ -9377,6 +9514,8 @@ async function downloadGuestBookingPDF() {
       const approved = await driverConfirmAction(
         "CONFIRM PAYMENT RECEIVED",
         `Guest: ${b.customer_name || b.booking_code}\n` +
+        `BC: ${b.booking_code || "Not specified"}\n` +
+        `WhatsApp: ${b.customer_phone || "Not specified"}\n` +
         `Amount: ${driverMoney(amount)}\n` +
         `Method: ${method.toUpperCase()}\n\n` +
         (method === "card"
@@ -9432,6 +9571,8 @@ async function downloadGuestBookingPDF() {
         "driver-payment-choice-details"
       ).textContent =
         `Guest: ${b.customer_name || b.booking_code}\n` +
+        `BC: ${b.booking_code || "Not specified"}\n` +
+        `WhatsApp: ${b.customer_phone || "Not specified"}\n` +
         `Balance due: ${driverMoney(b.balance_amount)}`;
     
       const cash = document.getElementById("driver-popup-cash");
