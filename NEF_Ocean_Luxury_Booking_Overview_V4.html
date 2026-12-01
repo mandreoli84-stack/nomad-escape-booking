@@ -73,7 +73,27 @@
 .week-grid .tour-name{font-size:10px;font-weight:800;line-height:1.2;color:var(--ink);min-height:12px;overflow-wrap:anywhere}
 .week-grid .day-lock-inline{font-size:8px;padding:4px 4px;max-width:62px;line-height:1.1}
 .week-grid .slot-actions{justify-content:flex-start}
+.week-grid .slot-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
 
+.week-grid .slot-actions > span {
+  grid-column: 1 / -1;
+}
+
+.week-grid .slot-actions button {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 2px;
+  text-align: center;
+}
+   
 /* V4 approved targeted refinements — only rail, day lock and visible tour name */
 .time-rail{flex:0 0 19px;width:19px;background:#e7f7ee}
 .rail-band{font-size:9px;letter-spacing:.045em}
