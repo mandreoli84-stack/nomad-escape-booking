@@ -5435,6 +5435,7 @@ async function checkBusinessPassword() {
   }
 
   booking.tour = tour;
+  calendarWeekOffset = 0;
   booking.pricePerPerson = price;
   booking.tourTotal = booking.pricePerPerson * booking.people;
   booking.duration = duration;
@@ -5443,6 +5444,7 @@ async function checkBusinessPassword() {
   booking.startsAt = null;
   booking.endsAt = null;
   booking.seatsAvailable = 0;
+  booking.unavailableDepartureId = null;
   booking.limitPeopleAfterInsufficient = false;
 
   document.getElementById("selected-date-text").textContent = "Select a date";
