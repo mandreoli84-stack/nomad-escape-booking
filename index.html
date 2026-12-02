@@ -264,8 +264,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 18px 0 34px;
-      padding: 8px 15px;
+      margin: 25px 0 34px;
+      padding: 10px 15px;
+      min-height: 68px;
       background: #f3f7f7;
       border-radius: 40px;
       font-weight: 600;
@@ -274,11 +275,17 @@
 
     #calendar-prev,
     #calendar-next {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 55px;
+      height: 48px;
+      flex-shrink: 0;
       cursor: pointer;
-      font-size: 52px;
-      font-weight: 600;
-      color: #218f95;
+      font-size: 32px;
+      font-weight: 400;
       line-height: 1;
+      color: #218f95;
       touch-action: manipulation;
     }
 
