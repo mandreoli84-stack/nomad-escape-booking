@@ -264,7 +264,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 18px 0;
+      margin: 18px 0 34px;
       font-weight: 700;
       font-size: 17px;
     }
@@ -272,8 +272,10 @@
     #calendar-prev,
     #calendar-next {
       cursor: pointer;
-      font-size: 26px;
+      font-size: 52px;
       font-weight: 700;
+      line-height: 1;
+      touch-action: manipulation;
     }
 
     /* NEF — Calendario settimanale definitivo */
@@ -304,7 +306,7 @@
       align-items: center;
       justify-content: center;
       margin: auto;
-      font-size: clamp(17px, 5.2vw, 32px);
+      font-size: 30px;
       font-weight: 600;
       border-radius: 50%;
       touch-action: manipulation;
@@ -5730,16 +5732,20 @@ async function checkBusinessPassword() {
     const start = addCalendarDays(today, calendarWeekOffset * 7);
     const end = addCalendarDays(start, 6);
   
-    const formatRangeDate = date =>
+    const formatShortDate = date =>
       date.toLocaleDateString("en-GB", {
         timeZone: "UTC",
         day: "numeric",
-        month: "short",
-        year: "numeric"
+        month: "short"
       });
-  
+
+    const startYear = start.getUTCFullYear();
+    const endYear = end.getUTCFullYear();
+
     document.getElementById("calendar-month").textContent =
-      formatRangeDate(start) + " – " + formatRangeDate(end);
+      formatShortDate(start) +
+      (startYear !== endYear ? " " + startYear : "") +
+      " – " + formatShortDate(end) + " " + endYear;
   
     const prev = document.getElementById("calendar-prev");
     const atFirstWeek = calendarWeekOffset === 0;
