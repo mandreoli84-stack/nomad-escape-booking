@@ -131,7 +131,18 @@
       box-shadow: 0 2px 6px rgba(0,0,0,.04);
       cursor: pointer;
     }
-
+    
+    .tour-photo.north-photo {
+      height: auto;
+      aspect-ratio: 16 / 9;
+      background: url('north-fuerteventura.webp') center / cover no-repeat;
+    }
+    
+    .tour-photo.north-photo::before,
+    .tour-photo.north-photo::after {
+      display: none;
+    }
+    
     .tour-photo {
       height: 145px;
       position: relative;
@@ -2997,11 +3008,11 @@
       <img src="logo.png" alt="Nomad Escape Fuerteventura" class="logo-image">
     </div>
 
-    <h1>Choose your tour</h1>
+    <h1>Choose your experience</h1>
     <p class="subtitle">Select your experience and continue with the booking.</p>
 
     <div class="tour-card" onclick="selectTour('North Fuerteventura', '4 hours', 49)">
-      <div class="tour-photo"></div>
+      <div class="tour-photo north-photo"></div>
       <div class="tour-info">
         <div class="tour-title">North Fuerteventura</div>
         <div class="tour-meta">4 hours · From Corralejo</div>
