@@ -143,6 +143,17 @@
       display: none;
     }
     
+    .tour-photo.sotavento-photo {
+      height: auto;
+      aspect-ratio: 16 / 9;
+      background: url('sotavento-experience.webp') center / cover no-repeat;
+    }
+    
+    .tour-photo.sotavento-photo::before,
+    .tour-photo.sotavento-photo::after {
+      display: none;
+    }
+    
     .tour-photo {
       height: 145px;
       position: relative;
@@ -3021,7 +3032,7 @@
     </div>
 
     <div class="tour-card" onclick="selectTour('Sotavento Experience', '7-8 hours', 69)">
-      <div class="tour-photo"></div>
+      <div class="tour-photo sotavento-photo"></div>
       <div class="tour-info">
         <div class="tour-title">Sotavento Experience</div>
         <div class="tour-meta">7-8 hours · From Corralejo</div>
