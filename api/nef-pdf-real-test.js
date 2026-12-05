@@ -3,7 +3,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { renderBookingConfirmed, renderGuestReceipt } from '../lib/partner-pdf-generator.js';
 
-const BOOKING_CODE = 'VB-2026-243698EA';
+// Booking code supplied by the authenticated notification worker.
 
 const jsonError = (res, status, error) =>
   res.status(status).json({ ok: false, error });
@@ -68,7 +68,15 @@ export default async function handler(req, res) {
   }
 
   const kind = req.body?.type;
+  
+  const BOOKING_CODE = req.body?.booking_code;
 
+  if (
+    typeof BOOKING_CODE !== 'string' ||
+    !/^VB-[A-Z0-9-]{1,60}$/.test(BOOKING_CODE)
+  ) {
+    return jsonError(res, 400, 'INVALID_PARTNER_BOOKING_CODE');
+  }
   if (kind !== 'confirmed' && kind !== 'receipt') {
     return jsonError(res, 400, 'TYPE_MUST_BE_CONFIRMED_OR_RECEIPT');
   }
