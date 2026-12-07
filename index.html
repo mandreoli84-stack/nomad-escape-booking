@@ -4914,6 +4914,7 @@ async function createAssistedBooking() {
   
   async function selectAccessType(type, forceBusinessLogin = false) {
     booking.adminLiveGuest = false;
+    booking.adminV4PartnerBooking = false;
     booking.accessType = type;
 
     if (!forceBusinessLogin) {
@@ -5219,6 +5220,8 @@ async function checkBusinessPassword() {
 
     const isAdminPartnerBooking = selectedAdminPartner !== null;
 
+    booking.adminV4PartnerBooking = isAdminPartnerBooking;
+
     selectedAdminPartner = null;
     codeInput.readOnly = false;
     document.getElementById(
@@ -5391,7 +5394,11 @@ async function checkBusinessPassword() {
         document.getElementById("confirmation-action-button");
   
       actionButton.textContent =
-        isPartner ? "SEND PDF TO GUEST" : "DOWNLOAD PDF";
+        isPartner && booking.adminV4PartnerBooking
+          ? "PARTNER RECEIPT"
+          : isPartner
+            ? "SEND PDF TO GUEST"
+            : "DOWNLOAD PDF";
   
       actionButton.disabled = false;
       actionButton.title = "";
