@@ -1079,12 +1079,35 @@
     requestData();
   });
 
-  render();
-  requestData();
-
-  setInterval(() => {
-    if (!requestRunning) requestData();
-  }, 15000);
-})();
+     // Automatically resize the calendar iframe
+     function notifyCalendarHeight() {
+       const height = Math.ceil(
+         Math.max(
+           document.body.scrollHeight,
+           document.documentElement.scrollHeight
+         )
+       );
+   
+       window.parent.postMessage({
+         type: "NEF_V4_RESIZE",
+         height
+       }, "*");
+     }
+   
+     new ResizeObserver(notifyCalendarHeight)
+       .observe(document.body);
+   
+     window.addEventListener("load", notifyCalendarHeight);
+     window.addEventListener("resize", notifyCalendarHeight);
+   
+     render();
+     requestData();
+     notifyCalendarHeight();
+   
+     setInterval(() => {
+       if (!requestRunning) requestData();
+     }, 15000);
+  })();
+   
 </script>
 </body></html>
