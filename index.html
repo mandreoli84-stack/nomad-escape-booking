@@ -5951,15 +5951,12 @@ async function checkBusinessPassword() {
         return;
       }
       
-    if (booking.limitPeopleAfterInsufficient) {
-      booking.people = Math.max(
-        1,
-        Math.min(booking.people, seats, 8)
-      );
-      booking.limitPeopleAfterInsufficient = false;
-    } else {
-      booking.people = Math.max(1, booking.people);
-    }
+    booking.people = Math.max(
+      1,
+      Math.min(booking.people, seats, 8)
+    );
+    
+    booking.limitPeopleAfterInsufficient = false;
 
     booking.tourTotal = booking.pricePerPerson * booking.people;
 
