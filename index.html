@@ -6850,35 +6850,72 @@ if (
   booking.businessCommissionAmount = null;
   booking.businessBalanceAmount = null;
 
-const result = await supabaseClient.functions.invoke("business-booking", {
-  body: {
-    token: businessSessionToken,
-    requestId: booking.businessRequestId,
-    tripId: booking.tripId,
-    passengers: booking.people,
-    customerName: booking.name,
-    customerPhone: fullPhone,
-    pickupLocation: booking.pickup,
-    notes: null
+const businessBookingPayload = {
+  token: businessSessionToken,
+  requestId: booking.businessRequestId,
+  tripId: booking.tripId,
+  passengers: booking.people,
+  customerName: booking.name,
+  customerPhone: fullPhone,
+  pickupLocation: booking.pickup,
+  notes: null
+};
+
+const invokeBusinessBooking = async () => {
+  try {
+    return await supabaseClient.functions.invoke("business-booking", {
+      body: businessBookingPayload
+    });
+  } catch (invokeError) {
+    return { data: null, error: invokeError };
   }
-});
+};
 
-  error = result.error;
-  data = result.data?.bookingCode;
+const isVerifiedBusinessResponse = response =>
+  !response.error &&
+  response.data?.ok === true &&
+  typeof response.data.bookingCode === "string" &&
+  /^VB-(\d{2}|\d{4})-[A-F0-9]{8}$/.test(
+    response.data.bookingCode
+  );
 
-  if (!error && (!result.data?.ok || !data)) {
-    error = new Error(
-      "Booking confirmation could not be verified. " +
-      "Please retry without changing the booking details."
-    );
+let result = await invokeBusinessBooking();
+
+if (!isVerifiedBusinessResponse(result)) {
+  console.error("Business booking first response:", {
+    error: result.error,
+    data: result.data,
+    requestId: booking.businessRequestId
+  });
+
+  // Retry only when the outcome is uncertain.
+  // Never retry an explicit HTTP rejection.
+  const explicitHttpError =
+    result.error?.context instanceof Response &&
+    result.error.context.status >= 400 &&
+    result.error.context.status < 500;
+
+  if (!explicitHttpError) {
+    result = await invokeBusinessBooking();
   }
+}
 
-  if (!error && !/^VB-(\d{2}|\d{4})-[A-F0-9]{8}$/.test(data)) {
+error = result.error;
+data = result.data?.bookingCode;
 
-    error = new Error(
-      "Invalid Business booking code received."
-    );
-  }
+if (!error && !isVerifiedBusinessResponse(result)) {
+  error = new Error(
+    "Business booking response could not be verified."
+  );
+}
+
+if (error) {
+  console.error("Business booking final response:", {
+    error,
+    response: result.data,
+    requestId: booking.businessRequestId
+  });
+}
 
   if (!error && result.data?.ok) {
     const receipt = result.data;
