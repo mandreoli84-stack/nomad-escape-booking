@@ -73,9 +73,9 @@ export default async function handler(req, res) {
 
   if (
     typeof BOOKING_CODE !== 'string' ||
-    !/^VB-[A-Z0-9-]{1,60}$/.test(BOOKING_CODE)
+    !/^(VG|VB|VGA|VP)-[A-Z0-9-]{1,60}$/.test(BOOKING_CODE)
   ) {
-    return jsonError(res, 400, 'INVALID_PARTNER_BOOKING_CODE');
+    return jsonError(res, 400, 'INVALID_BOOKING_CODE');
   }
   if (kind !== 'confirmed' && kind !== 'receipt') {
     return jsonError(res, 400, 'TYPE_MUST_BE_CONFIRMED_OR_RECEIPT');
@@ -90,15 +90,16 @@ export default async function handler(req, res) {
       key,
       'bookings',
       { booking_code: BOOKING_CODE },
-      'booking_code,booking_source,status,customer_id,trip_id,passengers,pickup_location,business_name,price_total,business_commission_amount,balance_amount'
+      'booking_code,booking_source,status,payment_status,customer_id,trip_id,passengers,pickup_location,business_name,price_total,deposit_amount,balance_amount'
     );
 
     if (
       bookings.length !== 1 ||
-      bookings[0].booking_source !== 'business' ||
-      bookings[0].status !== 'confirmed'
+      !['guest', 'business', 'assisted'].includes(bookings[0].booking_source) ||
+      bookings[0].status !== 'confirmed' ||
+      !['paid_getnet', 'paid_cash', 'agency_agreement'].includes(bookings[0].payment_status)
     ) {
-      return jsonError(res, 404, 'CONFIRMED_PARTNER_BOOKING_NOT_FOUND');
+      return jsonError(res, 404, 'CONFIRMED_PAID_BOOKING_NOT_FOUND');
     }
 
     const b = bookings[0];
@@ -134,7 +135,7 @@ export default async function handler(req, res) {
       pickup_location: b.pickup_location,
       partner_name: b.business_name,
       tour_total: b.price_total,
-      deposit_paid: b.business_commission_amount,
+      deposit_paid: b.deposit_amount,
       remaining_balance: b.balance_amount
     };
 
