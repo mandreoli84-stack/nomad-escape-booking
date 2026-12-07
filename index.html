@@ -4916,6 +4916,19 @@ async function createAssistedBooking() {
     booking.adminLiveGuest = false;
     booking.accessType = type;
 
+    if (!forceBusinessLogin) {
+      selectedAdminPartner = null;
+
+      document.getElementById("business-login-back")
+        .setAttribute("onclick", "showScreen('screen-access')");
+
+      document.getElementById("business-personal-code")
+        .readOnly = false;
+
+      document.getElementById("admin-business-group-label")
+        .hidden = true;
+    }
+
     if (type === "business" && forceBusinessLogin) {
       businessSessionToken = null;
     }
@@ -5204,26 +5217,33 @@ async function checkBusinessPassword() {
       return;
     }
 
+    const isAdminPartnerBooking = selectedAdminPartner !== null;
+
     selectedAdminPartner = null;
     codeInput.readOnly = false;
     document.getElementById(
       "admin-business-group-label"
     ).hidden = true;
-    
+
+    document.getElementById("business-login-back")
+      .setAttribute("onclick", "showScreen('screen-access')");
+
     businessSessionToken = data.token;
     businessDefaultPickup = data.defaultPickupLocation || "";
     booking.businessPartnerName = (data.partnerName || "")
       .toLocaleLowerCase()
       .replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase());
 
-    localStorage.setItem(
-      "nomad_business_session_token",
-      data.token
-    );
-    localStorage.setItem(
-      "nomad_business_partner_name",
-      data.partnerName || ""
-    );
+    if (!isAdminPartnerBooking) {
+      localStorage.setItem(
+        "nomad_business_session_token",
+        data.token
+      );
+      localStorage.setItem(
+        "nomad_business_partner_name",
+        data.partnerName || ""
+      );
+    }
 
     codeInput.value = "";
     passwordInput.value = "";
@@ -8158,7 +8178,11 @@ async function downloadGuestBookingPDF() {
         backButton.onclick = null;
         backButton.setAttribute(
           "onclick",
-          "selectedAdminPartner = null; openManageBusinessPartners(true);"
+          `selectedAdminPartner = null;
+           document.getElementById("business-personal-code").readOnly = false;
+           document.getElementById("admin-business-group-label").hidden = true;
+           this.setAttribute("onclick", "showScreen('screen-access')");
+           openManageBusinessPartners(true);`
         );
 
         showScreen("screen-business-login");
