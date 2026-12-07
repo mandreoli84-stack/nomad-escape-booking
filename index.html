@@ -1181,6 +1181,7 @@
 
           if (flow === "live-guest") {
             await selectAccessType("guest");
+            booking.adminLiveGuest = true;
             return;
           }
 
@@ -3964,6 +3965,26 @@
     PAY DEPOSIT
   </button>
 
+  <!-- Admin only: Santander payment link -->
+  <button
+    type="button"
+    class="primary"
+    id="admin-generate-payment-link"
+    hidden
+    disabled
+    style="
+      display:none;
+      width:100%;
+      margin-top:14px;
+      background:#246B80;
+      border-radius:8px;
+      padding:14px 12px;
+      font-size:14px;
+      font-weight:700;
+    ">
+    GENERATE PAYMENT LINK
+  </button>
+      
   <div class="payment-cards" style="flex-direction:column; gap:8px;">
     <span class="visa-logo">VISA</span>
 
@@ -4871,6 +4892,7 @@ async function createAssistedBooking() {
   };
   
   async function selectAccessType(type) {
+    booking.adminLiveGuest = false;
     booking.accessType = type;
 
     const guestTerms = document.getElementById("guest-terms-accepted");
@@ -6323,7 +6345,42 @@ async function continueFromReview() {
   document.getElementById("guest-terms-accepted").disabled =
     Boolean(guestHoldRequestId);
 
-  showScreen("screen-payment");
+    showScreen("screen-payment");
+
+  const adminLinkButton =
+    document.getElementById("admin-generate-payment-link");
+
+  adminLinkButton.hidden = true;
+  adminLinkButton.style.display = "none";
+
+  if (booking.adminLiveGuest === true) {
+    try {
+      const { data: authData, error: authError } =
+        await supabaseClient.auth.getUser();
+
+      if (authError || !authData?.user) {
+        throw new Error("Admin authentication required");
+      }
+
+      const { data: isAdmin, error: adminError } =
+        await supabaseClient.rpc("is_vanbooking_admin");
+
+      if (adminError || isAdmin !== true) {
+        throw new Error("Admin access denied");
+      }
+
+      if (
+        booking.adminLiveGuest === true &&
+        document.getElementById("screen-payment")
+          .classList.contains("active")
+      ) {
+        adminLinkButton.hidden = false;
+        adminLinkButton.style.display = "block";
+      }
+    } catch (error) {
+      console.warn("Admin payment link unavailable:", error);
+    }
+  }
 }
 
    function showLiveSeatsPopup(type) {
