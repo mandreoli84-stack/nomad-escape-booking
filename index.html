@@ -1186,8 +1186,7 @@
           }
 
           if (flow === "live-partner") {
-            // Normal Partner authentication and Live Seats flow
-            await selectAccessType("business");
+            await openManageBusinessPartners(true);
             return;
           }
 
@@ -2164,7 +2163,7 @@
   </div>
 
   <h1>Manage Business Partners</h1>
-  <p class="subtitle">
+  <p class="subtitle" id="admin-partner-selection-subtitle">
     View and manage your registered partners.
   </p>
   
@@ -2173,6 +2172,19 @@
        style="margin-top:20px;">
   </div>
 
+    <div class="bottom-buttons">
+    <button
+      class="primary"
+      id="admin-partner-create-booking"
+      type="button"
+      onclick="createSelectedAdminPartnerBooking()"
+      hidden
+      disabled
+      style="background:#246B80;">
+      CREATE BOOKING
+    </button>
+  </div>
+  
   <div class="bottom-buttons">
     <button class="secondary"
             onclick="showScreen('screen-admin')">
@@ -3010,6 +3022,12 @@
   <h1>Business access</h1>
   <p class="subtitle">Enter your credentials to continue.</p>
 
+  <p
+    id="admin-business-group-label"
+    hidden
+    style="color:#246B80; font-size:14px; font-weight:700;">
+  </p>
+  
   <div class="field">
     <label for="business-personal-code">Personal Code</label>
     <input
@@ -3035,7 +3053,10 @@
   </div>
 
   <div class="bottom-buttons">
-  <button class="secondary" onclick="showScreen('screen-access')">
+  <button
+    class="secondary"
+    id="business-login-back"
+    onclick="showScreen('screen-access')">
     BACK
   </button>
 
@@ -4891,9 +4912,13 @@ async function createAssistedBooking() {
     pickup: ""
   };
   
-  async function selectAccessType(type) {
+  async function selectAccessType(type, forceBusinessLogin = false) {
     booking.adminLiveGuest = false;
     booking.accessType = type;
+
+    if (type === "business" && forceBusinessLogin) {
+      businessSessionToken = null;
+    }
 
     const guestTerms = document.getElementById("guest-terms-accepted");
     guestTerms.checked = false;
@@ -4930,6 +4955,16 @@ async function createAssistedBooking() {
       showScreen("screen-tour");
       return;
     }
+
+    if (forceBusinessLogin) {
+      showScreen("screen-business-login");
+      return;
+    }
+
+    selectedAdminPartner = null;
+    document.getElementById(
+      "business-personal-code"
+    ).readOnly = false;
     
     const savedToken = localStorage.getItem(
       "nomad_business_session_token"
@@ -5121,6 +5156,14 @@ async function checkBusinessPassword() {
   const personalCode = codeInput.value.trim().toUpperCase();
   const password = passwordInput.value;
 
+  if (
+    selectedAdminPartner &&
+    personalCode !== selectedAdminPartner.code
+  ) {
+    alert("Selected partner does not match the personal code.");
+    return;
+  }
+  
   if (!/^PC[0-9]{4}$/.test(personalCode)) {
     alert("Enter a valid personal code (PC1234).");
     return;
@@ -5151,6 +5194,22 @@ async function checkBusinessPassword() {
       return;
     }
 
+        if (
+      selectedAdminPartner &&
+      data.partnerName?.trim().toLocaleLowerCase() !==
+        selectedAdminPartner.name.trim().toLocaleLowerCase()
+    ) {
+      passwordInput.value = "";
+      alert("Authenticated partner does not match the selected partner.");
+      return;
+    }
+
+    selectedAdminPartner = null;
+    codeInput.readOnly = false;
+    document.getElementById(
+      "admin-business-group-label"
+    ).hidden = true;
+    
     businessSessionToken = data.token;
     businessDefaultPickup = data.defaultPickupLocation || "";
     booking.businessPartnerName = (data.partnerName || "")
@@ -8040,8 +8099,89 @@ async function downloadGuestBookingPDF() {
       showScreen("screen-admin-business-partner");
     }
   
-    async function openManageBusinessPartners() {
+    let adminPartnerSelectionMode = false;
+    let selectedAdminPartner = null;
+
+    async function createSelectedAdminPartnerBooking() {
+      if (!adminPartnerSelectionMode || !selectedAdminPartner) return;
+
+      const partner = { ...selectedAdminPartner };
+
+      try {
+        const { data: authData, error: authError } =
+          await supabaseClient.auth.getUser();
+
+        if (authError || !authData?.user) {
+          throw new Error("Admin login required");
+        }
+
+        const { data: isAdmin, error: adminError } =
+          await supabaseClient.rpc("is_vanbooking_admin");
+
+        if (adminError || isAdmin !== true) {
+          throw new Error("Admin access denied");
+        }
+
+        if (!/^PC[0-9]{4}$/.test(partner.code)) {
+          throw new Error("Invalid partner code");
+        }
+
+        await selectAccessType("business", true);
+
+        selectedAdminPartner = partner;
+        adminPartnerSelectionMode = false;
+
+        const codeInput =
+          document.getElementById("business-personal-code");
+
+        codeInput.value = partner.code;
+        codeInput.readOnly = true;
+
+        const passwordInput =
+          document.getElementById("business-password");
+
+        passwordInput.value = "";
+        passwordInput.type = "password";
+
+        document.getElementById(
+          "admin-business-group-label"
+        ).textContent =
+          "Commission Group: " + partner.group + "%";
+
+        document.getElementById(
+          "admin-business-group-label"
+        ).hidden = false;
+
+        document.getElementById(
+          "business-login-back"
+        ).onclick = () => {
+          selectedAdminPartner = null;
+          openManageBusinessPartners(true);
+        };
+
+        showScreen("screen-business-login");
+
+      } catch (error) {
+        alert(error.message || "Unable to start booking");
+      }
+    }
+  
+    async function openManageBusinessPartners(selectionMode = false) {
+      adminPartnerSelectionMode = selectionMode === true;
+      selectedAdminPartner = null;
+
       const list = document.getElementById("admin-partners-list");
+      const createButton =
+        document.getElementById("admin-partner-create-booking");
+      const subtitle =
+        document.getElementById("admin-partner-selection-subtitle");
+
+      createButton.hidden = !adminPartnerSelectionMode;
+      createButton.disabled = true;
+
+      subtitle.textContent = adminPartnerSelectionMode
+        ? "Select a partner to create a booking."
+        : "View and manage your registered partners.";
 
       showScreen("screen-admin-manage-partners");
 
@@ -8096,12 +8236,48 @@ async function downloadGuestBookingPDF() {
           arrow.className = "tour-arrow";
           arrow.textContent = "›";
 
+          if (adminPartnerSelectionMode) {
+            arrow.textContent = "○";
+          }
+
           info.append(name, details, arrow);
           card.appendChild(info);
 
           card.onclick = () => {
-            openEditBusinessPartner(partner.id);
+            if (!adminPartnerSelectionMode) {
+              openEditBusinessPartner(partner.id);
+              return;
+            }
+
+            if (!partner.active) return;
+
+            selectedAdminPartner = {
+              id: partner.id,
+              name: partner.partner_name,
+              code: partner.personal_code,
+              group: Number(partner.commission_percent)
+            };
+
+            list.querySelectorAll(".tour-card").forEach(item => {
+              item.style.outline = "";
+              item.style.background = "";
+              const icon = item.querySelector(".tour-arrow");
+              if (icon) icon.textContent = "○";
+            });
+
+            card.style.outline = "2px solid #246B80";
+            card.style.background = "#eaf3f4";
+            arrow.textContent = "✓";
+
+            document.getElementById(
+              "admin-partner-create-booking"
+            ).disabled = false;
           };
+
+          if (adminPartnerSelectionMode && !partner.active) {
+            card.style.opacity = "0.45";
+            card.style.cursor = "not-allowed";
+          }
 
           list.appendChild(card);
         });
