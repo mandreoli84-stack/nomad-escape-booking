@@ -2981,7 +2981,7 @@
     <input
       id="business-personal-code"
       type="text"
-      placeholder="PC1234"
+      placeholder="PC"
       maxlength="6"
       autocomplete="username"
       autocapitalize="characters"
@@ -6700,7 +6700,8 @@ const result = await supabaseClient.functions.invoke("business-booking", {
     );
   }
 
-  if (!error && !/^VB-\d{4}-[A-F0-9]{8}$/.test(data)) {
+  if (!error && !/^VB-(\d{2}|\d{4})-[A-F0-9]{8}$/.test(data)) {
+
     error = new Error(
       "Invalid Business booking code received."
     );
