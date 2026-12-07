@@ -2180,7 +2180,7 @@
       onclick="createSelectedAdminPartnerBooking()"
       hidden
       disabled
-      style="background:#246B80;">
+      style="background:#319DA2;">
       CREATE BOOKING
     </button>
   </div>
@@ -2192,7 +2192,7 @@
     </button>
 
     <button class="primary"
-            onclick="openManageBusinessPartners()">
+            onclick="openManageBusinessPartners(adminPartnerSelectionMode)">
       REFRESH
     </button>
   </div>
@@ -8152,12 +8152,14 @@ async function downloadGuestBookingPDF() {
           "admin-business-group-label"
         ).hidden = false;
 
-        document.getElementById(
-          "business-login-back"
-        ).onclick = () => {
-          selectedAdminPartner = null;
-          openManageBusinessPartners(true);
-        };
+        const backButton =
+          document.getElementById("business-login-back");
+
+        backButton.onclick = null;
+        backButton.setAttribute(
+          "onclick",
+          "selectedAdminPartner = null; openManageBusinessPartners(true);"
+        );
 
         showScreen("screen-business-login");
 
