@@ -1170,15 +1170,37 @@
 
         if (!iframe || event.source !== iframe.contentWindow) return;
 
-        if (event.data?.type === "NEF_V4_RESIZE") {
-          const height = Number(event.data.height);
+        if (event.data?.type === "NEF_V4_BOOKING_SHORTCUT") {
+          const activeScreen = document.getElementById(
+            "screen-admin-booking-overview"
+          );
 
-          if (Number.isFinite(height) &&
-              height >= 400 &&
-              height <= 10000) {
-            iframe.style.height = height + "px";
+          if (!activeScreen?.classList.contains("active")) return;
+
+          const flow = event.data.flow;
+
+          if (flow === "live-guest") {
+            await selectAccessType("guest");
+            return;
           }
-          return;
+
+          if (flow === "live-partner") {
+            // Normal Partner authentication and Live Seats flow
+            await selectAccessType("business");
+            return;
+          }
+
+          if (flow === "private-guest") {
+            await selectAccessType("guest");
+            openPrivateExperience();
+            return;
+          }
+
+          if (flow === "private-partner") {
+            await selectAccessType("business");
+            // Private Experience is selected from the Partner tour card
+            return;
+          }
         }
 
         if (event.data?.type === "NEF_V4_CREATE_BOOKING") {
