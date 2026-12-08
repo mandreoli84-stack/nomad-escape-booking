@@ -7395,6 +7395,11 @@ async function downloadGuestBookingPDF() {
     return;
   }
     
+  shareBusinessReceipt(receiptWindow, false, true).catch(error => {
+    console.error("Partner receipt preview failed:", error);
+    receiptWindow.alert("Unable to open the receipt preview.");
+  });
+  return;
   receiptWindow.document.write(`
     <!DOCTYPE html>
     <html>
@@ -7911,15 +7916,17 @@ async function downloadGuestBookingPDF() {
             }
           </style>
         </head>
+        
         <body>
-          <iframe id="receipt-preview"
-                  title="Partner Receipt PDF"></iframe>
-          <div class="actions">
+          <div class="actions" style="margin-top:0; margin-bottom:16px;">
             <button id="receipt-download">DOWNLOAD PDF</button>
             <button id="receipt-share">SHARE</button>
             <button id="receipt-copy">COPY</button>
           </div>
+          <iframe id="receipt-preview"
+                  title="Partner Receipt PDF"></iframe>
         </body>
+
         </html>
       `);
       receiptWindow.document.close();
