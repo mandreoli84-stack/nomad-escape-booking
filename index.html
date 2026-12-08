@@ -7394,11 +7394,6 @@ async function downloadGuestBookingPDF() {
     alert("Please allow pop-ups to download your receipt.");
     return;
   }
-  shareBusinessReceipt(receiptWindow, false, true).catch(error => {
-    console.error("Partner receipt preview failed:", error);
-    receiptWindow.alert("Unable to open the receipt preview.");
-  });
-  return;
     
   receiptWindow.document.write(`
     <!DOCTYPE html>
