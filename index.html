@@ -7976,8 +7976,6 @@ async function downloadGuestBookingPDF() {
 
             <div class="actions">
               <button id="receipt-share">SHARE</button>
-              <button id="receipt-download">DOWNLOAD</button>
-              <button id="receipt-copy">COPY</button>
             </div>
           </main>
         </body>
@@ -7988,59 +7986,53 @@ async function downloadGuestBookingPDF() {
       const getButton = id =>
         receiptWindow.document.getElementById(id);
 
-      getButton("receipt-download").onclick =
-        () => doc.save(filename);
+      getButton("receipt-share").onclick = async () => {
+        const nav = receiptWindow.navigator;
 
-      getButton("receipt-share").onclick =
-        () => shareBusinessReceipt(receiptWindow);
+        const pdfFile = new File(
+          [pdfBlob],
+          filename,
+          { type: "application/pdf" }
+        );
 
-      getButton("receipt-copy").onclick = async () => {
-        const receiptText = [
-          "NOMAD ESCAPE FUERTEVENTURA",
-          "BOOKING RECEIPT",
-          "Booking Code: " + booking.bookingCode,
-          "Tour: " + booking.tour,
-          "Date / Time: " +
-            formatDateWithOrdinal(booking.date) + " / " + time,
-          "People: " + booking.people,
-          "Partner Commission: EUR " +
-            booking.businessCommissionAmount,
-          "Tour Total: EUR " + booking.tourTotal,
-          "Guest Name: " + booking.name,
-          "WhatsApp: " + fullPhone,
-          "Pickup Location: " + booking.pickup,
-          "Partner Name: " +
-            (booking.businessPartnerName || "")
-        ].join("\n");
+        const isIOS =
+          /iPad|iPhone|iPod/.test(nav.userAgent) ||
+          (nav.platform === "MacIntel" &&
+           nav.maxTouchPoints > 1);
 
-        try {
-          await receiptWindow.navigator.clipboard.writeText(
-            receiptText
-          );
-          receiptWindow.alert("Receipt copied!");
-        } catch (error) {
-          const textarea =
-            receiptWindow.document.createElement("textarea");
-
-          textarea.value = receiptText;
-          textarea.style.position = "fixed";
-          textarea.style.opacity = "0";
-
-          receiptWindow.document.body.appendChild(textarea);
-          textarea.select();
-
-          const copied =
-            receiptWindow.document.execCommand("copy");
-
-          textarea.remove();
-
-          receiptWindow.alert(
-            copied
-              ? "Receipt copied!"
-              : "Unable to copy the receipt."
-          );
+        if (
+          typeof nav.share === "function" &&
+          (!nav.canShare ||
+           nav.canShare({ files: [pdfFile] }))
+        ) {
+          try {
+            await nav.share({
+              files: [pdfFile],
+              title: "Nomad Escape Booking Receipt"
+            });
+            return;
+          } catch (error) {
+            if (error.name === "AbortError") return;
+            console.warn("Native PDF sharing failed:", error);
+          }
         }
-      };
+
+        if (isIOS) {
+          receiptWindow.location.href = pdfUrl;
+          return;
+        }
+
+        const link =
+          receiptWindow.document.createElement("a");
+
+        link.href = pdfUrl;
+        link.download = filename;
+        link.style.display = "none";
+
+        receiptWindow.document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
 
       const frame =
         receiptWindow.document.getElementById("pdf-frame");
