@@ -7870,8 +7870,8 @@ async function downloadGuestBookingPDF() {
         
     if (previewOnly) {
       const pdfBlob = doc.output("blob");
-      const pdfUrl = URL.createObjectURL(pdfBlob);
-
+      const pdfUrl = receiptWindow.URL.createObjectURL(pdfBlob);
+      
       receiptWindow.document.open();
       receiptWindow.document.write(`
         <!DOCTYPE html>
@@ -7966,7 +7966,7 @@ async function downloadGuestBookingPDF() {
       ).onclick = () => shareBusinessReceipt(receiptWindow);
 
       receiptWindow.addEventListener("pagehide", () => {
-        URL.revokeObjectURL(pdfUrl);
+      receiptWindow.URL.revokeObjectURL(pdfUrl);
       }, { once: true });
 
       return;
