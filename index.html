@@ -7869,9 +7869,7 @@ async function downloadGuestBookingPDF() {
         .replace(/[^a-zA-Z0-9_-]/g, "-") + ".pdf";
         
     if (previewOnly) {
-      
       const pdfBlob = doc.output("blob");
-      const pdfUrl = URL.createObjectURL(pdfBlob);
 
       receiptWindow.document.open();
       receiptWindow.document.write(`
@@ -7883,70 +7881,79 @@ async function downloadGuestBookingPDF() {
                 content="width=device-width, initial-scale=1">
           <title>Partner Booking Receipt</title>
           <style>
-            body {
+            * { box-sizing: border-box; }
+            html, body {
               margin: 0;
-              padding: 16px;
-              background: #f2eee6;
+              padding: 0;
+              background: #fff;
               font-family: Arial, sans-serif;
             }
-            iframe {
+            .sheet {
+              width: 100%;
+              max-width: 595px;
+              margin: 0 auto;
+              background: #fff;
+            }
+            canvas {
               display: block;
               width: 100%;
-              height: 75vh;
-              border: none;
-              background: white;
-              border-radius: 10px;
+              height: auto;
             }
             .actions {
               display: flex;
-              gap: 10px;
-              margin-top: 16px;
-              flex-wrap: wrap;
+              gap: 8px;
+              padding: 12px 20px 24px;
+              background: #fff;
             }
             button {
               flex: 1;
-              min-width: 100px;
-              padding: 15px 10px;
-              border: none;
-              border-radius: 8px;
+              min-width: 0;
+              padding: 13px 5px;
+              border: 0;
+              border-radius: 6px;
               background: #246b80;
-              color: white;
+              color: #fff;
+              font-size: 11px;
               font-weight: bold;
               cursor: pointer;
+              touch-action: manipulation;
+            }
+            #preview-error {
+              display: none;
+              padding: 24px;
+              text-align: center;
+              color: #a32626;
             }
           </style>
         </head>
-        
         <body>
-          <div class="actions" style="margin-top:0; margin-bottom:16px;">
-            <button id="receipt-download">DOWNLOAD PDF</button>
-            <button id="receipt-share">SHARE</button>
-            <button id="receipt-copy">COPY</button>
-          </div>
-          <iframe id="receipt-preview"
-                  title="Partner Receipt PDF"></iframe>
+          <main class="sheet">
+            <div id="pdf-pages"></div>
+            <div id="preview-error"></div>
+            <div class="actions">
+              <button id="receipt-download">
+                DOWNLOAD PDF
+              </button>
+              <button id="receipt-share">SHARE</button>
+              <button id="receipt-copy">COPY</button>
+            </div>
+          </main>
         </body>
-
         </html>
       `);
       receiptWindow.document.close();
 
-      receiptWindow.document.getElementById(
-        "receipt-preview"
-      ).src = pdfUrl;
+      const getButton = id =>
+        receiptWindow.document.getElementById(id);
 
-      receiptWindow.document.getElementById(
-        "receipt-download"
-      ).onclick = () => doc.save(filename);
+      getButton("receipt-download").onclick =
+        () => doc.save(filename);
 
-      receiptWindow.document.getElementById(
-        "receipt-share"
-      ).onclick = () => shareBusinessReceipt(receiptWindow);
+      getButton("receipt-share").onclick =
+        () => shareBusinessReceipt(receiptWindow);
 
-      receiptWindow.document.getElementById(
-        "receipt-copy"
-      ).onclick = async () => {
-        const text = [
+      getButton("receipt-copy").onclick = async () => {
+        const receiptText = [
           "NOMAD ESCAPE FUERTEVENTURA",
           "BOOKING RECEIPT",
           "Booking Code: " + booking.bookingCode,
@@ -7960,23 +7967,76 @@ async function downloadGuestBookingPDF() {
           "Guest Name: " + booking.name,
           "WhatsApp: " + fullPhone,
           "Pickup Location: " + booking.pickup,
-          "Partner Name: " + (booking.businessPartnerName || "")
+          "Partner Name: " +
+            (booking.businessPartnerName || "")
         ].join("\n");
 
         try {
-          await receiptWindow.navigator.clipboard.writeText(text);
+          await receiptWindow.navigator.clipboard.writeText(
+            receiptText
+          );
           receiptWindow.alert("Receipt copied!");
         } catch (error) {
           receiptWindow.alert("Unable to copy the receipt.");
         }
       };
 
-      receiptWindow.addEventListener("pagehide", () => {
-        URL.revokeObjectURL(pdfUrl);
-      }, { once: true });
+      try {
+        if (!window.pdfjsLib) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src =
+              "https://cdnjs.cloudflare.com/ajax/libs/" +
+              "pdf.js/3.11.174/pdf.min.js";
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
+
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/" +
+          "pdf.js/3.11.174/pdf.worker.min.js";
+
+        const bytes = await pdfBlob.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({
+          data: new Uint8Array(bytes)
+        }).promise;
+
+        const pagesContainer =
+          receiptWindow.document.getElementById("pdf-pages");
+
+        for (let pageNumber = 1;
+             pageNumber <= pdf.numPages;
+             pageNumber++) {
+          const page = await pdf.getPage(pageNumber);
+          const viewport = page.getViewport({ scale: 2 });
+
+          const canvas =
+            receiptWindow.document.createElement("canvas");
+
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+
+          pagesContainer.appendChild(canvas);
+
+          await page.render({
+            canvasContext: canvas.getContext("2d"),
+            viewport
+          }).promise;
+        }
+      } catch (error) {
+        console.error("Partner PDF preview:", error);
+        const message = receiptWindow.document.getElementById(
+          "preview-error"
+        );
+        message.style.display = "block";
+        message.textContent =
+          "PDF preview unavailable. " +
+          "Use DOWNLOAD PDF to open your receipt.";
+      }
 
       return;
-
     }
     
     if (downloadOnly) {
