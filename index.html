@@ -3130,7 +3130,7 @@
     <h1>Private Experience</h1>
 
     <p class="subtitle">
-      Your island, your way.
+      The entire van, exclusively yours.
     </p>
 
     <div class="tour-card" onclick="selectPrivateExperience('4 hours', 299)">
@@ -3221,7 +3221,7 @@
 
     <div class="bottom-buttons">
       <button class="secondary"
-              onclick="showScreen('screen-tour')">
+              onclick="showScreen('screen-private-experience')">
         BACK
       </button>
 
@@ -5520,12 +5520,10 @@ async function checkBusinessPassword() {
 
   function openPrivateExperience() {
     booking.tour = "Private Experience";
-
-    if (booking.accessType === "business") {
-      showScreen("screen-private-experience");
-    } else {
-      showScreen("screen-private-contact");
-    }
+    booking.duration = "";
+    booking.tourTotal = 0;
+  
+    showScreen("screen-private-experience");
   }
 
     document.getElementById("private-guest-country-code").innerHTML =
@@ -5572,8 +5570,13 @@ async function checkBusinessPassword() {
     const email = document
         .getElementById("private-guest-email").value.trim();
 
-    const message = document
+    const guestMessage = document
       .getElementById("private-guest-message").value.trim();
+    
+    const message =
+      `Private Experience: ${booking.duration}\n` +
+      `Price: €${booking.tourTotal}\n\n` +
+      guestMessage;
 
     button.disabled = true;
     button.textContent = "SENDING...";
@@ -5620,6 +5623,10 @@ async function checkBusinessPassword() {
     booking.duration = duration;
     booking.pricePerPerson = 0;
     booking.tourTotal = price;
+  
+    if (booking.accessType === "guest") {
+      showScreen("screen-private-contact");
+    }
   }
   
   async function selectTour(tour, duration, price) {
