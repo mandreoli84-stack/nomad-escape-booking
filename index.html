@@ -8022,16 +8022,23 @@ async function downloadGuestBookingPDF() {
           return;
         }
 
+        const downloadUrl =
+          receiptWindow.URL.createObjectURL(pdfBlob);
+
         const link =
           receiptWindow.document.createElement("a");
 
-        link.href = pdfUrl;
+        link.href = downloadUrl;
         link.download = filename;
         link.style.display = "none";
 
         receiptWindow.document.body.appendChild(link);
         link.click();
         link.remove();
+
+        receiptWindow.setTimeout(() => {
+          receiptWindow.URL.revokeObjectURL(downloadUrl);
+        }, 60000);
       }
 
       const frame =
