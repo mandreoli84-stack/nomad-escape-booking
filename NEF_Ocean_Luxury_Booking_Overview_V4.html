@@ -393,10 +393,18 @@
      const list = getTrips(k, slot);
      const continuing = getContinuingTrips(k, slot);
    
-     const manuallyLocked = manualLocks.some(lock =>
+     const slotLock = manualLocks.find(lock =>
        lock.slot_date === k &&
        lock.slot_name === slot
      );
+   
+     const manuallyLocked = Boolean(slotLock);
+   
+     const privateAuthorization = slotLock?.private_authorization_id
+       ? privateAuthorizations.find(auth =>
+           auth.authorization_id === slotLock.private_authorization_id
+         )
+       : null;
 
     if (!loaded || loadError) {
       return `<div class="slot smart-closed">
