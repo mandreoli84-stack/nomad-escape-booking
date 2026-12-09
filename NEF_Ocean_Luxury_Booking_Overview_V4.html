@@ -250,6 +250,7 @@
   let trips = [];
   let slotDetails = [];
   let manualLocks = [];
+  let privateAuthorizations = [];
   let loaded = false;
   let requestRunning = false;
   let lastUpdate = null;
@@ -966,6 +967,11 @@
       manualLocks = Array.isArray(event.data.manualLocks)
         ? event.data.manualLocks
         : [];
+      
+      privateAuthorizations =
+        Array.isArray(event.data.privateAuthorizations)
+          ? event.data.privateAuthorizations
+          : [];
       loaded = true;
       loadError = false;
       requestRunning = false;
