@@ -420,23 +420,41 @@
    
       const tourNames = [...new Set(names)];
    
+      
       return `<div class="slot manual-slot">
-        <span class="state manual">MANUAL</span>
+        <span class="state ${slotLock.private_authorization_id ? 'manual-on' : 'manual'}">
+          ${slotLock.private_authorization_id
+            ? privateAuthorization?.status === 'booked'
+              ? 'PRIVATE BOOKED'
+              : 'PRIVATE AUTHORIZED'
+            : 'MANUAL'}
+        </span>
         <div class="tour-name">
-          ${tourNames.length
-            ? tourNames.map(escapeHtml).join(', ')
-            : 'Manually locked'}
+          ${slotLock.private_authorization_id
+            ? escapeHtml(privateAuthorization?.partner_name || 'Private Partner')
+            : tourNames.length
+              ? tourNames.map(escapeHtml).join(', ')
+              : 'Manually locked'}
         </div>
-        <div class="seat-count">—</div>
+        <div class="seat-count">
+          ${privateAuthorization
+            ? `${privateAuthorization.duration_hours}H · ${
+                canaryParts(privateAuthorization.starts_at).hour
+              }:${
+                canaryParts(privateAuthorization.starts_at).minute
+              }`
+            : '—'}
+        </div>
+
         <div class="slot-actions">
            <button class="mini-lock locked"
-             data-slot-lock="unlock"
+             data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
              data-slot-date="${k}"
              data-slot-name="${slot}"
              ${k < todayKey ? 'disabled' : ''}>
              🔒 UNLOCK
            </button>
-           ${!privateAuthorization ? `
+           ${!slotLock?.private_authorization_id ? `
              <button class="mini-lock"
                data-private-action="authorize"
                data-slot-date="${k}"
@@ -631,7 +649,13 @@
                 lock.slot_date === k && lock.slot_name === slot
               )) ? 'unlock' : 'lock'
             }"
+            
             ${k < canaryToday() || !loaded || loadError ||
+              manualLocks.some(lock =>
+                lock.slot_date === k &&
+                Boolean(lock.private_authorization_id)
+              ) ||
+
               (
                 !slots.every(slot => manualLocks.some(lock =>
                   lock.slot_date === k && lock.slot_name === slot
