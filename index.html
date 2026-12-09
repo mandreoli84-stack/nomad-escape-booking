@@ -1599,7 +1599,7 @@
 
           const { action, slotDate, slotName } = event.data;
 
-          if (!["lock", "unlock"].includes(action)) return;
+          if (!["lock", "unlock", "private-unlock"].includes(action)) return;
           if (!["morning", "arvo", "night"].includes(slotName)) return;
           if (typeof slotDate !== "string" ||
               !/^\d{4}-\d{2}-\d{2}$/.test(slotDate)) return;
@@ -1623,12 +1623,23 @@
             night: "Night"
           }[slotName];
 
+          const isPrivateUnlock = action === "private-unlock";
+
           const approved = await nomadConfirmAction(
-            action === "lock" ? "CONFIRM LOCK" : "CONFIRM UNLOCK",
+            isPrivateUnlock
+              ? "CONFIRM PRIVATE CANCELLATION"
+              : action === "lock"
+                ? "CONFIRM LOCK"
+                : "CONFIRM UNLOCK",
             `${slotDate}\n${slotLabel}\nMain van\n\n` +
-            (action === "lock"
-              ? "Block new bookings for this time slot?"
-              : "Remove the manual block from this time slot?")
+            (isPrivateUnlock
+              ? "WARNING: This will revoke the Private authorization. " +
+                "If already booked, the Private booking will be cancelled. " +
+                "Payments and refunds must be handled separately.\n\n" +
+                "Do you want to continue?"
+              : action === "lock"
+                ? "Block new bookings for this time slot?"
+                : "Remove the manual block from this time slot?")
           );
 
           if (!approved) {
@@ -1668,9 +1679,11 @@
 
             if (error) throw error;
 
-            if (!data || data.result !== (
-              action === "lock" ? "LOCKED" : "UNLOCKED"
-            )) {
+            const expectedResults = action === "lock"
+              ? ["LOCKED"]
+              : ["UNLOCKED", "PRIVATE_UNLOCKED"];
+            
+            if (!data || !expectedResults.includes(data.result)) {
               throw new Error(
                 data?.result === "ACTIVE_BOOKINGS"
                   ? "ACTIVE_BOOKINGS"
@@ -1887,7 +1900,6 @@
               manualLocks: locksResult.data || [],
               privateAuthorizations: privateResult.data || []
             }, "*");
-          }
           }
     
         } catch (error) {
