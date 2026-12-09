@@ -1589,7 +1589,223 @@
 
           return;
         }
-        
+ 
+        if (event.data?.type === "NEF_V4_PRIVATE_AUTHORIZE") {
+          const activeScreen = document.getElementById(
+            "screen-admin-booking-overview"
+          );
+
+          if (!activeScreen?.classList.contains("active")) return;
+
+          const { slotDate, slotName } = event.data;
+
+          if (
+            typeof slotDate !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(slotDate) ||
+            !["morning", "arvo", "night"].includes(slotName)
+          ) return;
+
+          const { data: isAdmin, error: adminError } =
+            await supabaseClient.rpc("is_vanbooking_admin");
+
+          if (adminError || isAdmin !== true) return;
+
+          const { data: partners, error: partnersError } =
+            await supabaseClient.rpc("admin_list_business_partners");
+
+          if (partnersError) {
+            console.error("Private Partner:", partnersError);
+            return;
+          }
+
+          const activePartners = (partners || []).filter(
+            partner => partner.active === true
+          );
+
+          if (!activePartners.length) {
+            await nomadConfirmAction(
+              "PRIVATE PARTNER",
+              "No active business partners available."
+            );
+            return;
+          }
+
+          const dialog = document.getElementById(
+            "nomad-confirm-dialog"
+          );
+          const title = document.getElementById(
+            "nomad-confirm-title"
+          );
+          const details = document.getElementById(
+            "nomad-confirm-details"
+          );
+
+          if (!dialog || !title || !details || dialog.open) return;
+
+          title.textContent = "AUTHORIZE PRIVATE PARTNER";
+          details.textContent =
+            `Date: ${slotDate}\nSlot: ${slotName.toUpperCase()}`;
+
+          const partnerSelect = document.createElement("select");
+          partnerSelect.style.cssText =
+            "width:100%;padding:12px;margin-top:12px;" +
+            "border:1px solid #d9e0e3;border-radius:8px;";
+
+          activePartners.forEach(partner => {
+            const option = document.createElement("option");
+            option.value = partner.id;
+            option.textContent = partner.partner_name;
+            partnerSelect.appendChild(option);
+          });
+
+          const durationSelect = document.createElement("select");
+          durationSelect.style.cssText = partnerSelect.style.cssText;
+
+          [[4, "4 hours — €299"], [8, "8 hours — €449"]]
+            .forEach(([hours, label]) => {
+              const option = document.createElement("option");
+              option.value = String(hours);
+              option.textContent = label;
+              durationSelect.appendChild(option);
+            });
+
+          const departureInput = document.createElement("input");
+          departureInput.type = "time";
+          departureInput.value = {
+            morning: "09:30",
+            arvo: "14:30",
+            night: "19:30"
+          }[slotName];
+          departureInput.style.cssText =
+            partnerSelect.style.cssText;
+
+          details.append(
+            partnerSelect,
+            durationSelect,
+            departureInput
+          );
+
+          dialog.returnValue = "";
+
+          const approved = await new Promise(resolve => {
+            dialog.addEventListener("close", () => {
+              resolve(dialog.returnValue === "ok");
+            }, { once: true });
+            dialog.showModal();
+          });
+
+          if (!approved) return;
+
+          
+          try {
+            const partnerId = partnerSelect.value;
+            const durationHours = Number(durationSelect.value);
+            const departureTime = departureInput.value;
+
+            const limits = {
+              morning: ["00:00", "11:59"],
+              arvo: ["12:00", "16:59"],
+              night: ["17:00", "23:59"]
+            };
+
+            if (
+              !activePartners.some(p => p.id === partnerId) ||
+              ![4, 8].includes(durationHours) ||
+              !/^\d{2}:\d{2}$/.test(departureTime) ||
+              departureTime < limits[slotName][0] ||
+              departureTime > limits[slotName][1]
+            ) {
+              throw new Error("Invalid Private authorization details");
+            }
+
+            const localDateTime = `${slotDate}T${departureTime}:00`;
+
+            const formatter = new Intl.DateTimeFormat("en-GB", {
+              timeZone: "Atlantic/Canary",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+              hourCycle: "h23"
+            });
+
+            const localParts = instant =>
+              Object.fromEntries(
+                formatter.formatToParts(instant)
+                  .filter(p => p.type !== "literal")
+                  .map(p => [p.type, p.value])
+              );
+
+            const asLocal = instant => {
+              const p = localParts(instant);
+              return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+            };
+
+            const target = Date.parse(localDateTime + "Z");
+
+            const candidates = [
+              target,
+              target - 3600000,
+              target + 3600000
+            ].filter(ms => asLocal(new Date(ms)) ===
+              localDateTime.slice(0, 16));
+
+            if (candidates.length !== 1) {
+              throw new Error(
+                "Invalid or ambiguous Canary departure time"
+              );
+            }
+
+            const startsAt = new Date(candidates[0]).toISOString();
+
+            const { data: authData, error: authError } =
+              await supabaseClient.auth.getUser();
+
+            if (authError || !authData?.user) {
+              throw new Error("Admin login required");
+            }
+
+            const { data: stillAdmin, error: adminCheckError } =
+              await supabaseClient.rpc("is_vanbooking_admin");
+
+            if (adminCheckError || stillAdmin !== true) {
+              throw new Error("Admin access denied");
+            }
+
+            const { data, error } = await supabaseClient.rpc(
+              "admin_authorize_private_partner",
+              {
+                p_vehicle_id:
+                  "1cf3b533-271c-42a2-8569-2ab12c0e2e20",
+                p_partner_id: partnerId,
+                p_starts_at: startsAt,
+                p_duration_hours: durationHours
+              }
+            );
+
+            if (error) throw error;
+            if (!data) {
+              throw new Error("Authorization not confirmed");
+            }
+
+            await nomadConfirmAction(
+              "PRIVATE AUTHORIZED",
+              "Private Partner authorization created.\n\n" +
+              "Refresh the calendar to see the updated slots."
+            );
+
+          } catch (error) {
+            console.error("Private authorization:", error);
+
+            await nomadConfirmAction(
+              "PRIVATE AUTHORIZATION FAILED",
+              error.message || "Unable to authorize Private Partner"
+            );
+          }
+
+          return;
+
         if (event.data?.type === "NEF_V4_SLOT_LOCK") {
           const activeScreen = document.getElementById(
             "screen-admin-booking-overview"
