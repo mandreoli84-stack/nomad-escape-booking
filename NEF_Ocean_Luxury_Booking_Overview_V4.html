@@ -429,14 +429,23 @@
         </div>
         <div class="seat-count">—</div>
         <div class="slot-actions">
-          <button class="mini-lock locked"
-            data-slot-lock="unlock"
-            data-slot-date="${k}"
-            data-slot-name="${slot}"
-            ${k < todayKey ? 'disabled' : ''}>
-            🔒 UNLOCK
-          </button>
-        </div>
+           <button class="mini-lock locked"
+             data-slot-lock="unlock"
+             data-slot-date="${k}"
+             data-slot-name="${slot}"
+             ${k < todayKey ? 'disabled' : ''}>
+             🔒 UNLOCK
+           </button>
+           ${!privateAuthorization ? `
+             <button class="mini-lock"
+               data-private-action="authorize"
+               data-slot-date="${k}"
+               data-slot-name="${slot}"
+               ${k < todayKey ? 'disabled' : ''}>
+               + PRIVATE
+             </button>
+           ` : ''}
+         </div>
       </div>`;
     }
 
@@ -763,6 +772,43 @@
         slotDate
       }, '*');
 
+      return;
+    }
+    
+    const privateButton = event.target.closest('[data-private-action]');
+   
+    if (privateButton) {
+      if (
+        privateButton.disabled ||
+        dayLockRunning ||
+        slotLockRunning ||
+        manualOpenCloseRunning ||
+        !loaded ||
+        loadError
+      ) return;
+   
+      const action = privateButton.dataset.privateAction;
+      const slotDate = privateButton.dataset.slotDate;
+      const slotName = privateButton.dataset.slotName;
+   
+      if (action !== 'authorize') return;
+      if (!['morning', 'arvo', 'night'].includes(slotName)) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
+      if (slotDate < canaryToday()) return;
+   
+      const lock = manualLocks.find(item =>
+        item.slot_date === slotDate &&
+        item.slot_name === slotName
+      );
+   
+      if (!lock || lock.private_authorization_id) return;
+   
+      window.parent.postMessage({
+        type: 'NEF_V4_PRIVATE_AUTHORIZE',
+        slotDate,
+        slotName
+      }, '*');
+   
       return;
     }
 
