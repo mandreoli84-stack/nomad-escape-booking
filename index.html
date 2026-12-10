@@ -1788,20 +1788,25 @@
             if (!data) {
               throw new Error("Authorization not confirmed");
             }
+            
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: true
+            }, "*");
 
             await nomadConfirmAction(
               "PRIVATE AUTHORIZED",
-              "Private Partner authorization created.\n\n" +
-              "Refresh the calendar to see the updated slots."
+              "Private Partner authorization created."
             );
 
           } catch (error) {
             console.error("Private authorization:", error);
 
-            await nomadConfirmAction(
-              "PRIVATE AUTHORIZATION FAILED",
-              error.message || "Unable to authorize Private Partner"
-            );
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: error.message || "Authorization failed"
+            }, "*");
           }
 
           return;
