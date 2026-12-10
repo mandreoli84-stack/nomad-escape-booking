@@ -245,6 +245,35 @@
   opacity: .4;
 }
 
+/* Small top-right INFO icon, Private slots only */
+.week-grid .slot.manual-slot {
+  position: relative;
+}
+
+.week-grid .private-info-icon {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #246B80;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.week-grid .private-info-icon:hover {
+  background: #E5F5F3;
+}
+
 </style>
 </head>
 <body>
@@ -533,11 +562,21 @@
    
       
       return `<div class="slot manual-slot">
+        ${slotLock.private_authorization_id ? `
+          <button type="button"
+            class="private-info-icon"
+            data-slot-info="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}"
+            aria-label="Private notes"
+            title="Private notes">ⓘ</button>
+        ` : ''}
         <span class="state ${slotLock.private_authorization_id ? 'manual-on' : 'manual'}">
           ${slotLock.private_authorization_id
             ? 'PRIVATE'
             : 'MANUAL'}
         </span>
+
         <div class="tour-name">
           ${slotLock.private_authorization_id
             ? escapeHtml(privateAuthorization?.partner_name || 'Private Partner')
@@ -556,12 +595,6 @@
         </div>
 
         <div class="slot-actions">
-          <button class="mini-lock"
-            data-slot-info="open"
-            data-slot-date="${k}"
-            data-slot-name="${slot}">
-            ⓘ INFO
-          </button>
           <button class="mini-lock locked"
              data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
              data-slot-date="${k}"
@@ -598,12 +631,6 @@
           </div>
           <div class="slot-actions">
             <button class="mini-lock"
-              data-slot-info="open"
-              data-slot-date="${k}"
-              data-slot-name="${slot}">
-              ⓘ INFO
-            </button>
-            <button class="mini-lock"
               data-manual-trip="open"
               data-slot-date="${k}"
               data-slot-name="${slot}"
@@ -629,12 +656,6 @@
         <div class="seat-count">—</div>
         <div class="seat-dots">${seatDots(0, 0, 0, 0, 0)}</div>
         <div class="slot-actions">
-          <button class="mini-lock"
-            data-slot-info="open"
-            data-slot-date="${k}"
-            data-slot-name="${slot}">
-            ⓘ INFO
-          </button>
           <button class="mini-lock"
             data-manual-trip="open"
             data-slot-date="${k}"
@@ -687,12 +708,6 @@
         </div>
           <div class="slot-actions">
           <span>${time.hour}:${time.minute}</span>
-          <button class="mini-lock"
-            data-slot-info="open"
-            data-slot-date="${k}"
-            data-slot-name="${slot}">
-            ⓘ INFO
-          </button>
           <button class="mini-lock ${trip.availability_override === 'open' ? 'manual-close' : ''}"
             data-manual-trip="${
               trip.availability_override === 'open' ? 'close' : 'open'
@@ -731,14 +746,7 @@
         <div class="seat-count">
           From ${escapeHtml(trip.departure_time)}
         </div>
-        <div class="slot-actions">
-          <button class="mini-lock"
-            data-slot-info="open"
-            data-slot-date="${k}"
-            data-slot-name="${slot}">
-            ⓘ INFO
-          </button>
-        </div>
+        <div class="slot-actions"></div>
       </div>
     `).join('');
 
