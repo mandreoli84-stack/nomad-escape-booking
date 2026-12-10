@@ -1180,6 +1180,50 @@
 
         if (!iframe || event.source !== iframe.contentWindow) return;
 
+        // ADMIN INFO NOTES — V4 communication
+        if (event.data?.type === "NEF_V4_INFO_REQUEST") {
+          const activeScreen = document.getElementById(
+            "screen-admin-booking-overview"
+          );
+
+          if (!activeScreen?.classList.contains("active")) return;
+
+          const { action, slotDate, slotName } = event.data;
+
+          const validDate =
+            typeof slotDate === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(slotDate) &&
+            !Number.isNaN(Date.parse(slotDate + "T12:00:00Z")) &&
+            new Date(slotDate + "T12:00:00Z")
+              .toISOString().slice(0, 10) === slotDate;
+
+          const validSlot =
+            ["morning", "arvo", "night"].includes(slotName);
+
+          const validAction =
+            ["load", "save", "delete"].includes(action);
+
+          if (!validDate || !validSlot || !validAction) {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_INFO_RESULT",
+              success: false,
+              message: "Invalid INFO request"
+            }, "*");
+            return;
+          }
+
+          iframe.contentWindow.postMessage({
+            type: "NEF_V4_INFO_RESULT",
+            success: false,
+            action,
+            slotDate,
+            slotName,
+            message: "Admin notes are not connected yet"
+          }, "*");
+
+          return;
+        }
+
         if (event.data?.type === "NEF_V4_BOOKING_SHORTCUT") {
           const activeScreen = document.getElementById(
             "screen-admin-booking-overview"
