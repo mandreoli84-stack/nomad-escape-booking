@@ -772,6 +772,7 @@
   }
    
   let slotLockRunning = false;
+  let privateAuthorizeRunning = false;
 
   $('weekGrid').addEventListener('click', event => {
     
@@ -804,6 +805,7 @@
     if (privateButton) {
       if (
         privateButton.disabled ||
+        privateAuthorizeRunning ||
         dayLockRunning ||
         slotLockRunning ||
         manualOpenCloseRunning ||
@@ -826,7 +828,9 @@
       );
    
       if (!lock || lock.private_authorization_id) return;
-   
+
+      privateAuthorizeRunning = true;
+
       window.parent.postMessage({
         type: 'NEF_V4_PRIVATE_AUTHORIZE',
         slotDate,
@@ -933,7 +937,25 @@
       slotName
     }, '*');
   });
+    window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    if (event.data?.type !== 'NEF_V4_PRIVATE_AUTHORIZE_RESULT') return;
 
+    privateAuthorizeRunning = false;
+
+    if (event.data.cancelled) return;
+
+    if (!event.data.success) {
+      alert(
+        'PRIVATE PARTNER AUTHORIZATION FAILED\n\n' +
+        String(event.data.message || 'Please try again.')
+      );
+      return;
+    }
+
+    requestRunning = false;
+    requestData();
+  });
     window.addEventListener('message', event => {
     if (event.source !== window.parent) return;
     if (event.data?.type !== 'NEF_V4_MANUAL_TRIP_RESULT') return;
