@@ -315,9 +315,16 @@ body {
 }
 
 /* CHANGE DEPARTURE TIME — iPad input alignment */
-#timeDialog .field,
 #timeDialog .info-dialog-body {
   min-width: 0;
+  box-sizing: border-box;
+}
+
+#timeDialog .field {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 20px;
 }
 
 #timeDialog input[type="time"] {
