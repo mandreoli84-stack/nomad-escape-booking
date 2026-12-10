@@ -1145,17 +1145,6 @@
     <p class="subtitle">
       Admin Calendar
     </p>
-        
-    <div class="panel"
-         style="background:#f2eee6;
-                border:1px solid #d9e0e3;
-                font-size:13px;">
-      <strong>LIVE ADMIN CALENDAR</strong>
-      <p style="margin-bottom:0;">
-        Booking data is loaded from Supabase.
-        Administrative controls are being completed.
-      </p>
-    </div>
 
     <iframe
       id="nef-admin-calendar-v4"
@@ -1179,6 +1168,16 @@
         const iframe = document.getElementById("nef-admin-calendar-v4");
 
         if (!iframe || event.source !== iframe.contentWindow) return;
+
+        if (event.data?.type === "NEF_V4_RESIZE") {
+          const height = Number(event.data.height);
+
+          if (Number.isFinite(height) && height > 0 && height < 20000) {
+            iframe.style.height = Math.ceil(height) + "px";
+          }
+
+          return;
+        }
 
         // ADMIN INFO NOTES — V4 communication
         if (event.data?.type === "NEF_V4_INFO_REQUEST") {
@@ -2038,7 +2037,7 @@
             fromDate.setUTCDate(fromDate.getUTCDate() - 1);
 
             const toDate = new Date(today + "T12:00:00Z");
-            toDate.setUTCDate(toDate.getUTCDate() + 365);
+            toDate.setUTCDate(toDate.getUTCDate() + 30);
 
             const { data: authorizations, error: listError } =
               await supabaseClient.rpc(
