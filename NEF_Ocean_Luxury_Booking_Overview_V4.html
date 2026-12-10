@@ -287,18 +287,20 @@
       <strong id="infoSlot"></strong>
     </p>
 
-    <label for="infoNotes">Private notes</label>
+    <label for="infoNotes">Private notes · Max 200 characters</label>
     <textarea id="infoNotes"
-      maxlength="2000"
+      maxlength="200"
       placeholder="Write your personal notes here..."></textarea>
 
     <p class="info-help">
-      Admin only · Supabase connection pending
+      Admin only · Saved securely in Supabase
     </p>
 
+    <p id="infoStatus" class="info-help" role="status"></p>
+
     <div class="info-dialog-actions">
-      <button type="button" disabled>DELETE</button>
-      <button type="button" disabled>SAVE</button>
+      <button id="infoDelete" type="button" disabled>DELETE</button>
+      <button id="infoSave" type="button" disabled>SAVE</button>
     </div>
   </div>
 </dialog>
@@ -913,6 +915,100 @@
   let slotLockRunning = false;
   let privateAuthorizeRunning = false;
 
+  let infoSelection = null;
+  let infoPending = false;
+  let infoLoaded = false;
+
+  function setInfoState(message = '') {
+    $('infoStatus').textContent = message;
+    $('infoNotes').disabled = infoPending || !infoLoaded;
+    $('infoSave').disabled = infoPending || !infoLoaded ||
+      !$('infoNotes').value.trim();
+    $('infoDelete').disabled = infoPending || !infoLoaded ||
+      !$('infoNotes').dataset.savedNote;
+  }
+
+  function sendInfoRequest(action) {
+    if (!infoSelection || infoPending) return;
+
+    const noteText = $('infoNotes').value;
+
+    if (action === 'save' &&
+        (!noteText.trim() || noteText.length > 200)) {
+      setInfoState('Enter a note of up to 200 characters.');
+      return;
+    }
+
+    infoPending = true;
+    setInfoState(
+      action === 'load' ? 'Loading...' : 'Saving changes...'
+    );
+
+    window.parent.postMessage({
+      type: 'NEF_V4_INFO_REQUEST',
+      action,
+      slotDate: infoSelection.slotDate,
+      slotName: infoSelection.slotName,
+      ...(action === 'save' ? { noteText } : {})
+    }, '*');
+  }
+
+  $('infoNotes').addEventListener('input', () => {
+    setInfoState('');
+  });
+
+  $('infoSave').addEventListener('click', () => {
+    sendInfoRequest('save');
+  });
+
+  $('infoDelete').addEventListener('click', () => {
+    sendInfoRequest('delete');
+  });
+
+  $('infoDialog').addEventListener('close', () => {
+    infoSelection = null;
+    infoLoaded = false;
+    infoPending = false;
+  });
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    if (event.data?.type !== 'NEF_V4_INFO_RESULT') return;
+    if (!infoSelection || !$('infoDialog').open) return;
+
+    const result = event.data;
+
+    if (
+      result.slotDate !== infoSelection.slotDate ||
+      result.slotName !== infoSelection.slotName
+    ) return;
+
+    infoPending = false;
+
+    if (!result.success) {
+      setInfoState(result.message || 'Operation failed.');
+      return;
+    }
+
+    if (result.action === 'load') {
+      infoLoaded = true;
+      $('infoNotes').value = result.noteText || '';
+      $('infoNotes').dataset.savedNote = result.noteText || '';
+      setInfoState('');
+    }
+
+    if (result.action === 'save') {
+      $('infoNotes').dataset.savedNote = result.noteText || '';
+      setInfoState('Note saved.');
+    }
+
+    if (result.action === 'delete') {
+      $('infoNotes').value = '';
+      $('infoNotes').dataset.savedNote = '';
+      setInfoState('Note deleted.');
+    }
+  });
+
   $('weekGrid').addEventListener('click', event => {
 
     const infoButton = event.target.closest('[data-slot-info]');
@@ -924,10 +1020,18 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
       if (!slots.includes(slotName)) return;
 
+      infoSelection = { slotDate, slotName };
+      infoPending = false;
+      infoLoaded = false;
+
       $('infoDate').textContent = slotDate;
       $('infoSlot').textContent = slotName.toUpperCase();
       $('infoNotes').value = '';
+      $('infoNotes').dataset.savedNote = '';
+
+      setInfoState('');
       $('infoDialog').showModal();
+      sendInfoRequest('load');
       return;
     }
 
