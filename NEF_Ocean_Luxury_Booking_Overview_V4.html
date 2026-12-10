@@ -302,6 +302,18 @@
   cursor: not-allowed;
 }
 
+/* V4 embedded: no independent vertical page scrolling */
+html,
+body {
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
+}
+
+.calendar-scroll {
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: auto;
+}
+
 </style>
 </head>
 <body>
@@ -372,9 +384,8 @@
     <p>Current departure: <strong id="timeCurrent"></strong></p>
     <div class="field">
       <label for="timeNew">New departure time · Canary Islands</label>
-      <input id="timeNew" type="text"
-        inputmode="numeric" placeholder="HH:MM"
-        maxlength="5" autocomplete="off">
+      <input id="timeNew" type="time"
+        step="60" required>
     </div>
     <p class="info-help">
       Partner authorization and duration will remain unchanged.
