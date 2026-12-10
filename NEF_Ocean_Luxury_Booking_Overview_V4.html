@@ -424,9 +424,7 @@
       return `<div class="slot manual-slot">
         <span class="state ${slotLock.private_authorization_id ? 'manual-on' : 'manual'}">
           ${slotLock.private_authorization_id
-            ? privateAuthorization?.status === 'booked'
-              ? 'PRIVATE BOOKED'
-              : 'PRIVATE AUTHORIZED'
+            ? 'PRIVATE'
             : 'MANUAL'}
         </span>
         <div class="tour-name">
@@ -438,7 +436,7 @@
         </div>
         <div class="seat-count">
           ${privateAuthorization
-            ? `${privateAuthorization.duration_hours}H · ${
+            ? `PRIVATE H${privateAuthorization.duration_hours} · ${
                 canaryParts(privateAuthorization.starts_at).hour
               }:${
                 canaryParts(privateAuthorization.starts_at).minute
@@ -448,7 +446,7 @@
 
         <div class="slot-actions">
            <button class="mini-lock locked"
-             data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
+             data-slot-lock="unlock"
              data-slot-date="${k}"
              data-slot-name="${slot}"
              ${k < todayKey ? 'disabled' : ''}>
