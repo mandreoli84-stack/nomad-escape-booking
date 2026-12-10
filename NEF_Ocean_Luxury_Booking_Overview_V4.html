@@ -274,6 +274,34 @@
   background: #E5F5F3;
 }
 
+.week-grid .private-clock-icon {
+  position: absolute;
+  top: 29px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #246B80;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.week-grid .private-clock-icon:hover {
+  background: #E5F5F3;
+}
+
+.week-grid .private-clock-icon:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
 </style>
 </head>
 <body>
@@ -330,6 +358,34 @@
     <div class="info-dialog-actions">
       <button id="infoDelete" type="button" disabled>DELETE</button>
       <button id="infoSave" type="button" disabled>SAVE</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="timeDialog" class="info-dialog">
+  <div class="info-dialog-head">
+    <h3>◷ CHANGE DEPARTURE TIME</h3>
+    <button type="button"
+      onclick="document.getElementById('timeDialog').close()">×</button>
+  </div>
+  <div class="info-dialog-body">
+    <p>Current departure: <strong id="timeCurrent"></strong></p>
+    <div class="field">
+      <label for="timeNew">New departure time · Canary Islands</label>
+      <input id="timeNew" type="text"
+        inputmode="numeric" placeholder="HH:MM"
+        maxlength="5" autocomplete="off">
+    </div>
+    <p class="info-help">
+      Partner authorization and duration will remain unchanged.
+    </p>
+    <p id="timeStatus" class="info-help" role="status"></p>
+    <div class="info-dialog-actions">
+      <button type="button"
+        onclick="document.getElementById('timeDialog').close()">
+        CANCEL
+      </button>
+      <button id="timeSave" type="button">SAVE TIME</button>
     </div>
   </div>
 </dialog>
@@ -570,6 +626,16 @@
             data-slot-name="${slot}"
             aria-label="Private notes"
             title="Private notes">ⓘ</button>
+          <button type="button"
+            class="private-clock-icon"
+            data-private-clock="open"
+            data-authorization-id="${escapeHtml(slotLock.private_authorization_id)}"
+            aria-label="Change private departure time"
+            title="Change departure time"
+            ${!privateAuthorization ||
+              privateAuthorization.booking_id ||
+              privateAuthorization.status !== 'authorized' ||
+              k < todayKey ? 'disabled' : ''}>◷</button>
         ` : ''}
         <span class="state ${slotLock.private_authorization_id ? 'manual-on' : 'manual'}">
           ${slotLock.private_authorization_id
@@ -923,6 +989,61 @@
   let slotLockRunning = false;
   let privateAuthorizeRunning = false;
 
+  let timeSelection = null;
+  let timePending = false;
+
+  $('timeDialog').addEventListener('close', () => {
+    if (!timePending) timeSelection = null;
+  });
+
+  $('timeSave').addEventListener('click', () => {
+    if (!timeSelection || timePending) return;
+
+    const value = $('timeNew').value.trim();
+
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      $('timeStatus').textContent = 'Enter a valid time (HH:MM).';
+      return;
+    }
+
+    if (value === timeSelection.originalTime) {
+      $('timeDialog').close();
+      return;
+    }
+
+    timePending = true;
+    $('timeSave').disabled = true;
+    $('timeStatus').textContent = 'Saving departure time...';
+
+    window.parent.postMessage({
+      type: 'NEF_V4_PRIVATE_CHANGE_TIME',
+      authorizationId: timeSelection.authorizationId,
+      newTime: value
+    }, '*');
+  });
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    if (event.data?.type !== 'NEF_V4_PRIVATE_CHANGE_TIME_RESULT') return;
+    if (!timePending || !timeSelection) return;
+
+    if (event.data.authorizationId !== timeSelection.authorizationId) return;
+
+    timePending = false;
+
+    if (!event.data.success) {
+      $('timeSave').disabled = false;
+      $('timeStatus').textContent =
+        event.data.message || 'Unable to change departure time.';
+      return;
+    }
+
+    $('timeDialog').close();
+    timeSelection = null;
+    requestRunning = false;
+    requestData();
+  });
+
   let infoSelection = null;
   let infoPending = false;
   let infoLoaded = false;
@@ -1018,6 +1139,34 @@
   });
 
   $('weekGrid').addEventListener('click', event => {
+
+    const clockButton = event.target.closest('[data-private-clock]');
+
+    if (clockButton) {
+      if (clockButton.disabled || timePending || !loaded || loadError) return;
+
+      const authorizationId = clockButton.dataset.authorizationId;
+      const auth = privateAuthorizations.find(item =>
+        item.authorization_id === authorizationId
+      );
+
+      if (!auth || !auth.starts_at || auth.booking_id ||
+          auth.status !== 'authorized') return;
+
+      const p = canaryParts(auth.starts_at);
+
+      timeSelection = {
+        authorizationId,
+        originalTime: `${p.hour}:${p.minute}`
+      };
+
+      $('timeCurrent').textContent = timeSelection.originalTime;
+      $('timeNew').value = timeSelection.originalTime;
+      $('timeStatus').textContent = '';
+      $('timeSave').disabled = false;
+      $('timeDialog').showModal();
+      return;
+    }
 
     const infoButton = event.target.closest('[data-slot-info]');
 
