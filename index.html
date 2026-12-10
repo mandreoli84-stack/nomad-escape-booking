@@ -1984,6 +1984,169 @@
           return;
         }
 
+          // PRIVATE CLOCK — Change departure time
+          if (event.data?.type === "NEF_V4_PRIVATE_CHANGE_TIME") {
+          const activeScreen = document.getElementById(
+            "screen-admin-booking-overview"
+          );
+
+          if (!activeScreen?.classList.contains("active")) return;
+
+          const { authorizationId, newTime } = event.data;
+
+          const sendResult = result => {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_CHANGE_TIME_RESULT",
+              authorizationId,
+              ...result
+            }, "*");
+          };
+
+          try {
+            if (
+              typeof authorizationId !== "string" ||
+              !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+                .test(authorizationId) ||
+              typeof newTime !== "string" ||
+              !/^([01]\d|2[0-3]):[0-5]\d$/.test(newTime)
+            ) {
+              throw new Error("Invalid departure time request");
+            }
+
+            const { data: authData, error: authError } =
+              await supabaseClient.auth.getUser();
+
+            if (authError || !authData?.user) {
+              throw new Error("Admin login required");
+            }
+
+            const { data: isAdmin, error: adminError } =
+              await supabaseClient.rpc("is_vanbooking_admin");
+
+            if (adminError || isAdmin !== true) {
+              throw new Error("Admin access denied");
+            }
+
+            const today = new Intl.DateTimeFormat("en-CA", {
+              timeZone: "Atlantic/Canary",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit"
+            }).format(new Date());
+
+            const fromDate = new Date(today + "T12:00:00Z");
+            fromDate.setUTCDate(fromDate.getUTCDate() - 1);
+
+            const toDate = new Date(today + "T12:00:00Z");
+            toDate.setUTCDate(toDate.getUTCDate() + 365);
+
+            const { data: authorizations, error: listError } =
+              await supabaseClient.rpc(
+                "admin_get_private_partner_authorizations",
+                {
+                  p_from: fromDate.toISOString().slice(0, 10),
+                  p_to: toDate.toISOString().slice(0, 10)
+                }
+              );
+
+            if (listError) throw listError;
+
+            const authorization = (authorizations || []).find(
+              item => item.authorization_id === authorizationId
+            );
+
+            if (!authorization) {
+              throw new Error("Private authorization not found");
+            }
+
+            if (
+              authorization.status !== "authorized" ||
+              authorization.booking_id
+            ) {
+              throw new Error(
+                "This Private authorization cannot be changed"
+              );
+            }
+
+            const formatter = new Intl.DateTimeFormat("en-GB", {
+              timeZone: "Atlantic/Canary",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+              hourCycle: "h23"
+            });
+
+            const asLocal = instant => {
+              const parts = Object.fromEntries(
+                formatter.formatToParts(instant)
+                  .filter(part => part.type !== "literal")
+                  .map(part => [part.type, part.value])
+              );
+
+              return `${parts.year}-${parts.month}-${parts.day}` +
+                `T${parts.hour}:${parts.minute}`;
+            };
+
+            const original = asLocal(
+              new Date(authorization.starts_at)
+            );
+
+            const localDateTime =
+              original.slice(0, 11) + newTime;
+
+            const target = Date.parse(localDateTime + ":00Z");
+
+            const candidates = [
+              target,
+              target - 3600000,
+              target + 3600000
+            ].filter(ms =>
+              asLocal(new Date(ms)) === localDateTime
+            );
+
+            if (candidates.length !== 1) {
+              throw new Error(
+                "Invalid or ambiguous Canary departure time"
+              );
+            }
+
+            const newStartsAt =
+              new Date(candidates[0]).toISOString();
+
+            const { data, error } = await supabaseClient.rpc(
+              "admin_change_private_departure_time",
+              {
+                p_authorization_id: authorizationId,
+                p_new_starts_at: newStartsAt
+              }
+            );
+
+            if (error) throw error;
+
+            if (data?.result !== "PRIVATE_TIME_CHANGED") {
+              throw new Error("Departure time was not confirmed");
+            }
+
+            sendResult({
+              success: true,
+              startsAt: data.starts_at,
+              endsAt: data.ends_at
+            });
+
+          } catch (error) {
+            console.error("Private CHANGE TIME:", error);
+
+            sendResult({
+              success: false,
+              message: error.message || "Unable to change departure time"
+            });
+          }
+
+          return;
+        }
+
         if (event.data?.type === "NEF_V4_SLOT_LOCK") {
           const activeScreen = document.getElementById(
             "screen-admin-booking-overview"
