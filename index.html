@@ -1603,18 +1603,37 @@
             typeof slotDate !== "string" ||
             !/^\d{4}-\d{2}-\d{2}$/.test(slotDate) ||
             !["morning", "arvo", "night"].includes(slotName)
-          ) return;
+          ) {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: "Invalid Private authorization request"
+            }, "*");
+            return;
+          }
 
           const { data: isAdmin, error: adminError } =
             await supabaseClient.rpc("is_vanbooking_admin");
 
-          if (adminError || isAdmin !== true) return;
+          if (adminError || isAdmin !== true) {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: "Admin access denied"
+            }, "*");
+            return;
+}
 
           const { data: partners, error: partnersError } =
             await supabaseClient.rpc("admin_list_business_partners");
 
           if (partnersError) {
             console.error("Private Partner:", partnersError);
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: "Unable to load business partners"
+            }, "*");
             return;
           }
 
@@ -1623,10 +1642,11 @@
           );
 
           if (!activePartners.length) {
-            await nomadConfirmAction(
-              "PRIVATE PARTNER",
-              "No active business partners available."
-            );
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: "No active business partners available."
+            }, "*");
             return;
           }
 
@@ -1640,7 +1660,14 @@
             "nomad-confirm-details"
           );
 
-          if (!dialog || !title || !details || dialog.open) return;
+          if (!dialog || !title || !details || dialog.open) {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: "Authorization dialog unavailable"
+            }, "*");
+            return;
+          }
 
           title.textContent = "AUTHORIZE PRIVATE PARTNER";
           details.textContent =
