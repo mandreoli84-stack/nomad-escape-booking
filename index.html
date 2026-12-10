@@ -1135,12 +1135,6 @@
   <!-- ADMIN - BOOKING OVERVIEW -->
   <section class="screen" id="screen-admin-booking-overview">
   
-    <div class="logo">
-      <img src="logo.png"
-           alt="Nomad Escape Fuerteventura"
-           class="logo-image">
-    </div>
-  
     <h1>Booking Overview</h1>
     <p class="subtitle">
       Admin Calendar
@@ -4677,7 +4671,7 @@
 
   </section>
 
-<footer style="text-align:center; margin-top:35px;
+<footer id="nef-legal-footer" style="text-align:center; margin-top:35px;
                  padding:15px 0 5px; font-size:11px;
                  line-height:1.8; color:#728093;">
 
@@ -5967,6 +5961,15 @@ async function checkBusinessPassword() {
         id === "screen-admin-booking-overview"
           ? "1640px"
           : "430px";
+    }
+    
+    const legalFooter = document.getElementById("nef-legal-footer");
+
+    if (legalFooter) {
+      legalFooter.style.display =
+        id === "screen-admin" || id.startsWith("screen-admin-")
+          ? "none"
+          : "";
     }
 
     if (id === "screen-confirmation") {
