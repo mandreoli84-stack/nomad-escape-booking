@@ -1212,14 +1212,97 @@
             return;
           }
 
-          iframe.contentWindow.postMessage({
-            type: "NEF_V4_INFO_RESULT",
-            success: false,
-            action,
-            slotDate,
-            slotName,
-            message: "Admin notes are not connected yet"
-          }, "*");
+          const sendInfoResult = result => {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_INFO_RESULT",
+              action,
+              slotDate,
+              slotName,
+              ...result
+            }, "*");
+          };
+
+          try {
+            const { data: authData, error: authError } =
+              await supabaseClient.auth.getUser();
+
+            if (authError || !authData?.user) {
+              throw new Error("Admin login required");
+            }
+
+            const { data: isAdmin, error: adminError } =
+              await supabaseClient.rpc("is_vanbooking_admin");
+
+            if (adminError || isAdmin !== true) {
+              throw new Error("Admin access denied");
+            }
+
+            const notesTable =
+              supabaseClient.from("admin_calendar_notes");
+
+            if (action === "load") {
+              const { data, error } = await notesTable
+                .select("note_text")
+                .eq("slot_date", slotDate)
+                .eq("slot_name", slotName)
+                .maybeSingle();
+
+              if (error) throw error;
+
+              sendInfoResult({
+                success: true,
+                noteText: data?.note_text || ""
+              });
+
+            } else if (action === "save") {
+              const noteText = event.data.noteText;
+
+              if (
+                typeof noteText !== "string" ||
+                noteText.length > 200 ||
+                noteText.trim().length === 0
+              ) {
+                throw new Error("Enter a note (maximum 200 characters)");
+              }
+
+              const { error } = await notesTable.upsert(
+                {
+                  slot_date: slotDate,
+                  slot_name: slotName,
+                  note_text: noteText
+                },
+                { onConflict: "slot_date,slot_name" }
+              );
+
+              if (error) throw error;
+
+              sendInfoResult({
+                success: true,
+                noteText
+              });
+
+            } else if (action === "delete") {
+              const { error } = await notesTable
+                .delete()
+                .eq("slot_date", slotDate)
+                .eq("slot_name", slotName);
+
+              if (error) throw error;
+
+              sendInfoResult({
+                success: true,
+                noteText: ""
+              });
+            }
+
+          } catch (error) {
+            console.error("Admin INFO:", error);
+
+            sendInfoResult({
+              success: false,
+              message: error.message || "INFO operation failed"
+            });
+          }
 
           return;
         }
