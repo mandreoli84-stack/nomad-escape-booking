@@ -1612,8 +1612,9 @@
             return;
           }
 
-          const { data: isAdmin, error: adminError } =
-            await supabaseClient.rpc("is_vanbooking_admin");
+          try {
+            const { data: isAdmin, error: adminError } =
+              await supabaseClient.rpc("is_vanbooking_admin");
 
           if (adminError || isAdmin !== true) {
             iframe.contentWindow.postMessage({
@@ -1840,6 +1841,16 @@
               type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
               success: false,
               message: error.message || "Authorization failed"
+            }, "*");
+          }
+
+          } catch (error) {
+            console.error("Private Partner unexpected error:", error);
+
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              message: error?.message || "Unexpected authorization error"
             }, "*");
           }
 
