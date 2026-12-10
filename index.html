@@ -1694,7 +1694,14 @@
             dialog.showModal();
           });
 
-          if (!approved) return;
+          if (!approved) {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
+              success: false,
+              cancelled: true
+            }, "*");
+            return;
+          }
 
           
           try {
