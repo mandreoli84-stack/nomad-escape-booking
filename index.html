@@ -881,7 +881,22 @@
     .pickup-suggestion:focus {
       background: #f1f8f8;
     }
+  
+    /* Admin popups — prevent iPad time inputs overflowing */
+    #nomad-confirm-dialog,
+    #nomad-confirm-details {
+      min-width: 0;
+    }
 
+    #nomad-confirm-details input[type="time"],
+    #nomad-confirm-details select {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    
   </style>
 </head>
 
