@@ -168,7 +168,83 @@
     text-align: center;
   }
 }
-   
+  
+/* ADMIN INFO NOTES */
+.info-dialog {
+  width: min(440px, 94vw);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid #d9e8e8;
+  border-radius: 18px;
+  background: #fff;
+  color: #173846;
+  box-shadow: 0 20px 60px #082f3d44;
+}
+
+.info-dialog::backdrop {
+  background: rgba(8,47,61,.55);
+}
+
+.info-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px;
+  background: #f2eee6;
+}
+
+.info-dialog-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #246b80;
+}
+
+.info-dialog-head button {
+  border: none;
+  background: transparent;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.info-dialog-body {
+  padding: 20px;
+}
+
+.info-dialog-body textarea {
+  width: 100%;
+  min-height: 140px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #d9e0e3;
+  border-radius: 10px;
+  resize: vertical;
+}
+
+.info-help {
+  font-size: 11px;
+  color: #728093;
+}
+
+.info-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.info-dialog-actions button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 9px;
+  background: #246b80;
+  color: white;
+  font-weight: 700;
+}
+
+.info-dialog-actions button:disabled {
+  opacity: .4;
+}
+
 </style>
 </head>
 <body>
@@ -194,6 +270,39 @@
 <p class="footnote"><strong>Admin Calendar:</strong> Booking data is loaded from Supabase. Classic Smart remains enabled. Everyday Booking uses its saved setting. Arvo Smart, Night Smart and general LOCK / UNLOCK controls are being completed. Past dates are read-only.</p>
 </main>
 <div class="modal-backdrop" id="modalBackdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="eyebrow">Nomad Escape · Demo</div><h2 id="modalTitle">Create Booking</h2></div><button class="close" id="closeModal" aria-label="Close dialog">×</button></div><form class="modal-body" id="bookingForm"><div class="notice">This is a demonstration form. Saving adds simulated seats to the local calendar only.</div><div class="form-grid"><div class="field"><label for="bookingDate">Tour date</label><input id="bookingDate" type="date" required></div><div class="field"><label for="bookingSlot">Time slot</label><select id="bookingSlot" required><option value="morning">Morning</option><option value="arvo">Arvo</option><option value="night">Night</option></select></div><div class="field full"><label for="bookingTour">Tour</label><select id="bookingTour"><option value="North Fuerteventura">North Fuerteventura</option><option value="Sotavento">Sotavento</option><option value="Private Experience">Private Experience</option></select></div><div class="field full"><label for="bookingName">Guest name</label><input id="bookingName" placeholder="Full name" maxlength="90" required></div><div class="field"><label for="bookingPax">Passengers</label><input id="bookingPax" type="number" min="1" max="8" value="2" required></div><div class="field"><label for="bookingStatus">Demo seat status</label><select id="bookingStatus"><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="hold">Hold</option></select></div><div class="field full"><label for="bookingNotes">Notes (optional)</label><textarea id="bookingNotes" placeholder="Pickup, internal notes..."></textarea></div></div><div class="modal-actions"><button type="button" class="btn btn-outline" id="cancelModal">Cancel</button><button type="submit" class="btn btn-primary">Save Demo Booking</button></div></form></div></div>
+
+<dialog id="infoDialog" class="info-dialog">
+  <div class="info-dialog-head">
+    <h3>ⓘ ADMIN NOTES</h3>
+    <button type="button"
+      onclick="document.getElementById('infoDialog').close()">
+      ×
+    </button>
+  </div>
+
+  <div class="info-dialog-body">
+    <p>
+      <strong id="infoDate"></strong>
+      ·
+      <strong id="infoSlot"></strong>
+    </p>
+
+    <label for="infoNotes">Private notes</label>
+    <textarea id="infoNotes"
+      maxlength="2000"
+      placeholder="Write your personal notes here..."></textarea>
+
+    <p class="info-help">
+      Admin only · Supabase connection pending
+    </p>
+
+    <div class="info-dialog-actions">
+      <button type="button" disabled>DELETE</button>
+      <button type="button" disabled>SAVE</button>
+    </div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (() => {
@@ -445,8 +554,14 @@
         </div>
 
         <div class="slot-actions">
-           <button class="mini-lock locked"
-             data-slot-lock="unlock"
+          <button class="mini-lock"
+            data-slot-info="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}">
+            ⓘ INFO
+          </button>
+          <button class="mini-lock locked"
+             data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
              data-slot-date="${k}"
              data-slot-name="${slot}"
              ${k < todayKey ? 'disabled' : ''}>
@@ -481,6 +596,12 @@
           </div>
           <div class="slot-actions">
             <button class="mini-lock"
+              data-slot-info="open"
+              data-slot-date="${k}"
+              data-slot-name="${slot}">
+              ⓘ INFO
+            </button>
+            <button class="mini-lock"
               data-manual-trip="open"
               data-slot-date="${k}"
               data-slot-name="${slot}"
@@ -506,6 +627,12 @@
         <div class="seat-count">—</div>
         <div class="seat-dots">${seatDots(0, 0, 0, 0, 0)}</div>
         <div class="slot-actions">
+          <button class="mini-lock"
+            data-slot-info="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}">
+            ⓘ INFO
+          </button>
           <button class="mini-lock"
             data-manual-trip="open"
             data-slot-date="${k}"
@@ -558,6 +685,12 @@
         </div>
           <div class="slot-actions">
           <span>${time.hour}:${time.minute}</span>
+          <button class="mini-lock"
+            data-slot-info="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}">
+            ⓘ INFO
+          </button>
           <button class="mini-lock ${trip.availability_override === 'open' ? 'manual-close' : ''}"
             data-manual-trip="${
               trip.availability_override === 'open' ? 'close' : 'open'
@@ -595,6 +728,14 @@
         <div class="tour-name">${escapeHtml(trip.tour_title)}</div>
         <div class="seat-count">
           From ${escapeHtml(trip.departure_time)}
+        </div>
+        <div class="slot-actions">
+          <button class="mini-lock"
+            data-slot-info="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}">
+            ⓘ INFO
+          </button>
         </div>
       </div>
     `).join('');
@@ -773,8 +914,24 @@
   let privateAuthorizeRunning = false;
 
   $('weekGrid').addEventListener('click', event => {
-    
-    const dayButton = event.target.closest('[data-day-lock]');
+
+    const infoButton = event.target.closest('[data-slot-info]');
+
+    if (infoButton) {
+      const slotDate = infoButton.dataset.slotDate;
+      const slotName = infoButton.dataset.slotName;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
+      if (!slots.includes(slotName)) return;
+
+      $('infoDate').textContent = slotDate;
+      $('infoSlot').textContent = slotName.toUpperCase();
+      $('infoNotes').value = '';
+      $('infoDialog').showModal();
+      return;
+    }
+
+const dayButton = event.target.closest('[data-day-lock]');
 
     if (dayButton) {
       if (dayButton.disabled || dayLockRunning ||
@@ -921,7 +1078,7 @@
     const slotDate = button.dataset.slotDate;
     const slotName = button.dataset.slotName;
 
-    if (!['lock', 'unlock'].includes(action)) return;
+    if (!['lock', 'unlock', 'private-unlock'].includes(action)) return;
     if (!['morning', 'arvo', 'night'].includes(slotName)) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
     if (slotDate < canaryToday()) return;
