@@ -1135,10 +1135,31 @@
   <!-- ADMIN - BOOKING OVERVIEW -->
   <section class="screen" id="screen-admin-booking-overview">
   
-    <h1>Booking Overview</h1>
-    <p class="subtitle">
-      Admin Calendar
-    </p>
+    <div style="display:flex;
+                justify-content:space-between;
+                align-items:center;
+                gap:12px;
+                margin:12px 0 18px;">
+
+      <div style="min-width:0;">
+        <h1 style="margin:0 0 5px;">
+          Booking Overview
+        </h1>
+        <p class="subtitle" style="margin:0;">
+          Admin Calendar
+        </p>
+      </div>
+
+      <button class="secondary"
+              onclick="showScreen('screen-admin')"
+              style="flex-shrink:0;
+                    min-width:85px;
+                    min-height:44px;
+                    padding:0 14px;">
+        BACK
+      </button>
+
+    </div>
 
     <iframe
       id="nef-admin-calendar-v4"
@@ -2467,13 +2488,6 @@
       });
     })();
     </script>
-  
-    <div class="bottom-buttons">
-      <button class="secondary"
-              onclick="showScreen('screen-admin')">
-        BACK
-      </button>
-    </div>
   
   </section>  
   <!-- ADMIN - DRIVER DASHBOARD -->
