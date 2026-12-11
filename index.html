@@ -897,6 +897,10 @@
       box-sizing: border-box;
     }
 
+    #partner-logout-button[hidden] {
+      display: none;
+    }
+
   </style>
 </head>
 
@@ -3718,7 +3722,18 @@
       </div>
     </div>
     <div class="bottom-buttons">
-      <button class="secondary" onclick="backFromTour()">BACK</button>
+      <button class="secondary" onclick="backFromTour()">
+        BACK
+      </button>
+    
+      <button
+        class="secondary"
+        id="partner-logout-button"
+        type="button"
+        hidden
+        onclick="logoutBusinessPartner()">
+        LOGOUT PARTNER
+      </button>
     </div>
 
   </section>
@@ -5742,6 +5757,42 @@ async function createAssistedBooking() {
   let businessSessionToken = null;
   let businessDefaultPickup = "";
 
+  async function logoutBusinessPartner() {
+    if (booking.accessType !== "business" ||
+        booking.adminV4PartnerBooking) return;
+
+    const confirmed = await nomadConfirmAction(
+      "LOGOUT PARTNER",
+      "Do you want to log out and enter another Partner account?"
+    );
+
+    if (!confirmed) return;
+
+    privatePartnerCheckVersion++;
+
+    if (privatePartnerCheckTimer !== null) {
+      clearInterval(privatePartnerCheckTimer);
+      privatePartnerCheckTimer = null;
+    }
+
+    privatePartnerAuthorization = null;
+
+    localStorage.removeItem("nomad_business_session_token");
+    localStorage.removeItem("nomad_business_partner_name");
+
+    businessSessionToken = null;
+    businessDefaultPickup = "";
+    businessBookingInProgress = false;
+
+    booking.businessPartnerName = "";
+    booking.accessType = "business";
+
+    document.getElementById("business-personal-code").value = "";
+    document.getElementById("business-password").value = "";
+
+    showScreen("screen-business-login");
+  }
+
   function prepareBusinessPickup() {
     const options = document.getElementById("business-pickup-options");
     const partnerRadio = document.getElementById("pickup-partner");
@@ -6069,10 +6120,22 @@ async function checkBusinessPassword() {
 
     dialog.showModal();
   }
+
   function showScreen(id) {
-    document.querySelectorAll(".screen").forEach(screen => {
-      screen.classList.remove("active");
-    });
+  const partnerLogoutButton =
+    document.getElementById("partner-logout-button");
+
+  if (partnerLogoutButton) {
+    partnerLogoutButton.hidden = !(
+      booking.accessType === "business" &&
+      !booking.adminV4PartnerBooking &&
+      Boolean(businessSessionToken)
+    );
+  }
+
+  document.querySelectorAll(".screen").forEach(screen => {
+    screen.classList.remove("active");
+  });
   
     document.getElementById(id).classList.add("active");
 
