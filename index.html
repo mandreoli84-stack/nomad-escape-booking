@@ -897,6 +897,10 @@
       box-sizing: border-box;
     }
 
+    #private-booking-pickup-options[hidden] {
+      display: none;
+    }
+
     #partner-logout-button[hidden] {
       display: none;
     }
@@ -3868,6 +3872,8 @@
   
         <button class="primary"
                 id="private-partner-continue"
+                type="button"
+                onclick="openPrivatePartnerBookingDetails()"
                 disabled
                 style="width:100%; min-height:54px;">
           CONTINUE BOOKING
@@ -3889,6 +3895,101 @@
       </div>
   
     </section>
+
+  <!-- PRIVATE EXPERIENCE - PARTNER BOOKING DETAILS -->
+  <section class="screen" id="screen-private-partner-details">
+
+    <div class="logo">
+      <img src="logo.png"
+           alt="Nomad Escape Fuerteventura"
+           class="logo-image">
+    </div>
+
+    <h1>Booking Details</h1>
+    <p class="subtitle">
+      Enter your guest details for the Private Experience.
+    </p>
+
+    <div class="panel">
+      <strong>PRIVATE EXPERIENCE</strong>
+      <p id="private-booking-summary"></p>
+      <p id="private-booking-date"></p>
+      <p id="private-booking-time"></p>
+    </div>
+
+    <label id="private-booking-people-label">Passengers</label>
+
+    <div class="people-control">
+      <button class="counter-button"
+              type="button"
+              onclick="changePrivatePartnerPeople(-1)">−</button>
+
+      <div class="people-number"
+           id="private-booking-people">1</div>
+
+      <button class="counter-button"
+              type="button"
+              onclick="changePrivatePartnerPeople(1)">+</button>
+    </div>
+
+    <label for="private-booking-name">Guest Name</label>
+    <input id="private-booking-name"
+           type="text"
+           maxlength="40"
+           placeholder="Guest full name">
+
+    <label for="private-booking-phone">Guest WhatsApp</label>
+    <div class="phone-row">
+      <input id="private-booking-prefix"
+             class="country-code"
+             type="tel"
+             value="+34"
+             aria-label="Country code">
+
+      <input id="private-booking-phone"
+             type="tel"
+             placeholder="Phone number">
+    </div>
+
+    <label>Pickup Location</label>
+
+    <div id="private-booking-pickup-options">
+      <label>
+        <input type="radio"
+               name="private-pickup"
+               value="default"
+               checked>
+        Default pickup
+      </label>
+
+      <label>
+        <input type="radio"
+               name="private-pickup"
+               value="other">
+        Other Address
+      </label>
+    </div>
+
+    <input id="private-booking-pickup"
+           type="text"
+           placeholder="Pickup address">
+
+    <div class="bottom-buttons">
+      <button class="secondary"
+              type="button"
+              onclick="showScreen('screen-private-partner-contact'); startPrivatePartnerAuthorizationCheck();">
+        BACK
+      </button>
+
+      <button class="primary"
+              id="private-booking-details-continue"
+              type="button"
+              disabled>
+        CONTINUE
+      </button>
+    </div>
+
+  </section>
 
   <!-- PRIVATE EXPERIENCE - GUEST CONTACT -->
   <section class="screen" id="screen-private-contact">
@@ -6509,7 +6610,215 @@ async function checkBusinessPassword() {
     }
   }
 
-  
+  function changePrivatePartnerPeople(delta) {
+    const current = Number(
+      document.getElementById("private-booking-people").textContent
+    ) || 1;
+
+    const next = Math.max(1, Math.min(8, current + delta));
+
+    document.getElementById(
+      "private-booking-people"
+    ).textContent = String(next);
+
+    booking.people = next;
+    validatePrivatePartnerDetails();
+  }
+
+  function openPrivatePartnerBookingDetails() {
+    const authorization = privatePartnerAuthorization;
+    const durationHours = parseInt(booking.duration, 10);
+
+    if (
+      booking.accessType !== "business" ||
+      !businessSessionToken ||
+      !authorization ||
+      ![4, 8].includes(durationHours) ||
+      Number(authorization.duration_hours) !== durationHours
+    ) {
+      alert("Private Experience authorization required.");
+      return;
+    }
+
+    const departure = new Date(authorization.starts_at);
+
+    if (Number.isNaN(departure.getTime())) {
+      alert("Invalid authorized departure time.");
+      return;
+    }
+
+    const date = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      day: "2-digit",
+      month: "long",
+      year: "numeric"
+    }).format(departure);
+
+    const time = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(departure);
+
+    document.getElementById(
+      "private-booking-summary"
+    ).textContent = `${durationHours} hours · €${booking.tourTotal}`;
+
+    document.getElementById(
+      "private-booking-date"
+    ).textContent = `Date: ${date}`;
+
+    document.getElementById(
+      "private-booking-time"
+    ).textContent = `Departure: ${time}`;
+
+    booking.people = 1;
+
+    document.getElementById(
+      "private-booking-people"
+    ).textContent = "1";
+
+    // Keep the authorized departure for the next booking steps.
+    booking.privateAuthorizationId = authorization.authorization_id;
+    booking.startsAt = authorization.starts_at;
+    booking.endsAt = authorization.ends_at;
+
+    // Prevent an old polling response from changing this authorization.
+    privatePartnerCheckVersion++;
+
+    if (privatePartnerCheckTimer !== null) {
+      clearInterval(privatePartnerCheckTimer);
+      privatePartnerCheckTimer = null;
+    }
+
+    initializePrivatePartnerDetails();
+    showScreen("screen-private-partner-details");
+  }
+
+  function preparePrivatePartnerPickup() {
+    const options = document.getElementById(
+      "private-booking-pickup-options"
+    );
+    const input = document.getElementById(
+      "private-booking-pickup"
+    );
+    const defaultRadio = document.querySelector(
+      'input[name="private-pickup"][value="default"]'
+    );
+    const otherRadio = document.querySelector(
+      'input[name="private-pickup"][value="other"]'
+    );
+
+    const defaultAddress = businessDefaultPickup.trim();
+    const hasDefault = defaultAddress.length > 0;
+
+    options.hidden = !hasDefault;
+
+    if (!hasDefault) {
+      defaultRadio.checked = false;
+      otherRadio.checked = true;
+      input.value = "";
+      input.readOnly = false;
+      return;
+    }
+
+    defaultRadio.checked = true;
+    otherRadio.checked = false;
+    input.value = defaultAddress;
+    input.readOnly = true;
+  }
+
+  function changePrivatePartnerPickup(mode) {
+    const input = document.getElementById(
+      "private-booking-pickup"
+    );
+
+    if (mode === "default" && businessDefaultPickup.trim()) {
+      input.value = businessDefaultPickup.trim();
+      input.readOnly = true;
+    } else {
+      input.value = "";
+      input.readOnly = false;
+      input.focus();
+    }
+
+    validatePrivatePartnerDetails();
+  }
+
+  function validatePrivatePartnerDetails() {
+    const name = document.getElementById(
+      "private-booking-name"
+    ).value.trim();
+
+    const prefix = document.getElementById(
+      "private-booking-prefix"
+    ).value.trim();
+
+    const phone = document.getElementById(
+      "private-booking-phone"
+    ).value.replace(/\D/g, "");
+
+    const pickup = document.getElementById(
+      "private-booking-pickup"
+    ).value.trim();
+
+    const people = Number(
+      document.getElementById("private-booking-people").textContent
+    );
+
+    const valid =
+      name.length >= 2 &&
+      name.length <= 40 &&
+      /^\+[1-9]\d{0,3}$/.test(prefix) &&
+      phone.length >= 6 &&
+      phone.length <= 15 &&
+      prefix.length + phone.length - 1 <= 15 &&
+      pickup.length >= 3 &&
+      people >= 1 &&
+      people <= 8;
+
+    if (valid) {
+      booking.guestName = name;
+      booking.guestPhone = prefix + phone;
+      booking.pickupLocation = pickup;
+      booking.people = people;
+    } else {
+      booking.guestName = "";
+      booking.guestPhone = "";
+      booking.pickupLocation = "";
+    }
+
+    return valid;
+  }
+
+  function initializePrivatePartnerDetails() {
+    const ids = [
+      "private-booking-name",
+      "private-booking-prefix",
+      "private-booking-phone",
+      "private-booking-pickup"
+    ];
+
+    ids.forEach(id => {
+      const input = document.getElementById(id);
+      input.oninput = validatePrivatePartnerDetails;
+    });
+
+    document.querySelectorAll(
+      'input[name="private-pickup"]'
+    ).forEach(radio => {
+      radio.onchange = () => {
+        if (radio.checked) {
+          changePrivatePartnerPickup(radio.value);
+        }
+      };
+    });
+
+    preparePrivatePartnerPickup();
+    validatePrivatePartnerDetails();
+  }
+
   async function selectTour(tour, duration, price) {
   
   if (guestHoldRequestId && !(await checkGuestHoldUnlock())) {
