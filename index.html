@@ -3910,11 +3910,32 @@
       Enter your guest details for the Private Experience.
     </p>
 
-    <div class="panel">
-      <strong>PRIVATE EXPERIENCE</strong>
-      <p id="private-booking-summary"></p>
-      <p id="private-booking-date"></p>
-      <p id="private-booking-time"></p>
+    <div class="review-card">
+
+      <div class="review-row">
+        <div class="review-icon">▣</div>
+        <div class="review-content">
+          <div class="review-label">Date</div>
+          <strong id="private-booking-date"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-icon">◷</div>
+        <div class="review-content">
+          <div class="review-label">Duration</div>
+          <strong id="private-booking-summary"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-icon">◷</div>
+        <div class="review-content">
+          <div class="review-label">Departure</div>
+          <strong id="private-booking-time"></strong>
+        </div>
+      </div>
+
     </div>
 
     <label id="private-booking-people-label">Passengers</label>
@@ -3933,46 +3954,70 @@
     </div>
 
     <label for="private-booking-name">Guest Name</label>
-    <input id="private-booking-name"
-           type="text"
-           maxlength="40"
-           placeholder="Guest full name">
+      <input id="private-booking-name"
+             type="text"
+             maxlength="40"
+             autocomplete="off"
+             onblur="this.value = formatPartnerName(this.value); validatePrivatePartnerDetails();"
+             placeholder="Guest full name">
 
     <label for="private-booking-phone">Guest WhatsApp</label>
-    <div class="phone-row">
-      <input id="private-booking-prefix"
-             class="country-code"
-             type="tel"
-             value="+34"
-             aria-label="Country code">
+      <div class="phone-row">
+      <select id="private-booking-prefix"
+              class="country-code"
+              aria-label="Country code">
+      </select>
 
       <input id="private-booking-phone"
              type="tel"
+             autocomplete="section-private-partner tel-national"
              placeholder="Phone number">
     </div>
 
     <label>Pickup Location</label>
 
-    <div id="private-booking-pickup-options">
-      <label>
-        <input type="radio"
-               name="private-pickup"
-               value="default"
-               checked>
+    <div id="private-booking-pickup-options" style="margin:12px 0;">
+
+      <label style="display:flex; align-items:center; gap:10px;">
+        <input
+          type="radio"
+          name="private-pickup"
+          value="default"
+          checked
+          style="width:auto;"
+        >
         Default pickup
       </label>
 
-      <label>
-        <input type="radio"
-               name="private-pickup"
-               value="other">
+      <label style="display:flex; align-items:center; gap:10px;">
+        <input
+          type="radio"
+          name="private-pickup"
+          value="other"
+          style="width:auto;"
+        >
         Other Address
       </label>
+
     </div>
 
-    <input id="private-booking-pickup"
-           type="text"
-           placeholder="Pickup address">
+    <input
+      id="private-booking-pickup"
+      type="text"
+      maxlength="50"
+      autocomplete="off"
+      placeholder="Hotel / Accommodation"
+      oninput="onPickupInput(this); validatePrivatePartnerDetails();"
+      onblur="this.value=formatPartnerName(this.value); validatePrivatePartnerDetails();"
+    >
+
+    <div
+      id="private-booking-pickup-suggestions"
+      class="pickup-suggestions"
+      aria-label="Suggested pickup locations"
+      hidden
+    >
+    </div>
 
     <div class="bottom-buttons">
       <button class="secondary"
@@ -5955,20 +6000,38 @@ async function createAssistedBooking() {
   function hidePickupSuggestions() {
     clearTimeout(pickupSearchTimer);
     pickupSearchVersion++;
-    const list = document.getElementById("pickup-suggestions");
-    if (list) {
-      list.replaceChildren();
-      list.hidden = true;
-    }
+
+    [
+      "pickup-suggestions",
+      "private-booking-pickup-suggestions"
+    ].forEach(id => {
+      const list = document.getElementById(id);
+      if (list) {
+        list.replaceChildren();
+        list.hidden = true;
+      }
+    });
   }
 
   function onPickupInput(input) {
-    capitalizeName(input);
+    const isPrivate =
+      input.id === "private-booking-pickup";
+
+    if (!isPrivate) {
+      capitalizeName(input);
+    }
+
     hidePickupSuggestions();
+
+    const otherSelected = isPrivate
+      ? document.querySelector(
+          'input[name="private-pickup"][value="other"]'
+        )?.checked
+      : document.getElementById("pickup-other").checked;
 
     if (
       booking.accessType !== "business" ||
-      !document.getElementById("pickup-other").checked ||
+      !otherSelected ||
       !businessSessionToken
     ) return;
 
@@ -5992,7 +6055,12 @@ async function createAssistedBooking() {
         if (version !== pickupSearchVersion) return;
         if (error || !Array.isArray(data?.suggestions)) return;
 
-        const list = document.getElementById("pickup-suggestions");
+        const list = document.getElementById(
+          input.id === "private-booking-pickup"
+            ? "private-booking-pickup-suggestions"
+            : "pickup-suggestions"
+        );
+
         list.replaceChildren();
 
         for (const name of data.suggestions.slice(0, 8)) {
@@ -6006,6 +6074,10 @@ async function createAssistedBooking() {
           button.addEventListener("click", () => {
             input.value = name;
             hidePickupSuggestions();
+
+            if (input.id === "private-booking-pickup") {
+              validatePrivatePartnerDetails();
+            }
           });
 
           list.appendChild(button);
@@ -6662,16 +6734,16 @@ async function checkBusinessPassword() {
     }).format(departure);
 
     document.getElementById(
-      "private-booking-summary"
-    ).textContent = `${durationHours} hours · €${booking.tourTotal}`;
+      "private-booking-date"
+    ).textContent = formatDateWithOrdinal(date);
 
     document.getElementById(
-      "private-booking-date"
-    ).textContent = `Date: ${date}`;
+      "private-booking-summary"
+    ).textContent = `${durationHours} hours`;
 
     document.getElementById(
       "private-booking-time"
-    ).textContent = `Departure: ${time}`;
+    ).textContent = time;
 
     booking.people = 1;
 
@@ -6800,10 +6872,18 @@ async function checkBusinessPassword() {
       "private-booking-pickup"
     ];
 
+    const prefix = document.getElementById("private-booking-prefix");
+    const source = document.getElementById("country-code");
+
+    prefix.innerHTML = source.innerHTML;
+    prefix.value = "+34";
+
     ids.forEach(id => {
       const input = document.getElementById(id);
       input.oninput = validatePrivatePartnerDetails;
     });
+
+    prefix.onchange = validatePrivatePartnerDetails;
 
     document.querySelectorAll(
       'input[name="private-pickup"]'
