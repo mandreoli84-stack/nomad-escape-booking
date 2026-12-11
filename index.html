@@ -1088,16 +1088,6 @@
     </div>
   </div>
   
-  <div class="tour-card" onclick="openAssistedBookingsList()">
-    <div class="tour-info">
-      <div class="tour-title">Manage Assisted Bookings</div>
-      <div class="tour-meta">
-        View reservations, payment status and booking details
-      </div>
-      <div class="tour-arrow">›</div>
-    </div>
-  </div>
-  
   <div class="tour-card" onclick="openDriverDashboard()">
     <div class="tour-info">
       <div class="tour-title">Driver Dashboard</div>
@@ -3725,20 +3715,30 @@
         <div class="tour-arrow">›</div>
       </div>
     </div>
-    <div class="bottom-buttons">
-      <button class="secondary" onclick="backFromTour()">
-        BACK
-      </button>
-    
-      <button
-        class="secondary"
-        id="partner-logout-button"
-        type="button"
-        hidden
-        onclick="logoutBusinessPartner()">
-        LOGOUT PARTNER
-      </button>
-    </div>
+    <div
+    class="bottom-buttons"
+    style="justify-content:space-between;"
+  >
+    <button
+      class="secondary"
+      type="button"
+      onclick="backFromTour()"
+      style="min-width:105px;"
+    >
+      BACK
+    </button>
+
+    <button
+      class="secondary"
+      id="partner-logout-button"
+      type="button"
+      hidden
+      onclick="logoutBusinessPartner()"
+      style="min-width:105px;"
+    >
+      LOGOUT
+    </button>
+  </div>
 
   </section>
 
@@ -3910,34 +3910,10 @@
       Enter your guest details for the Private Experience.
     </p>
 
-    <div class="review-card">
-
-      <div class="review-row">
-        <div class="review-icon">▣</div>
-        <div class="review-content">
-          <div class="review-label">Date</div>
-          <strong id="private-booking-date"></strong>
-        </div>
-      </div>
-
-      <div class="review-row">
-        <div class="review-icon">◷</div>
-        <div class="review-content">
-          <div class="review-label">Duration</div>
-          <strong id="private-booking-summary"></strong>
-        </div>
-      </div>
-
-      <div class="review-row">
-        <div class="review-icon">◷</div>
-        <div class="review-content">
-          <div class="review-label">Departure</div>
-          <strong id="private-booking-time"></strong>
-        </div>
-      </div>
-
-    </div>
-
+    <span id="private-booking-date" hidden></span>
+    <span id="private-booking-summary" hidden></span>
+    <span id="private-booking-time" hidden></span>
+    
     <label id="private-booking-people-label">Passengers</label>
 
     <div class="people-control">
@@ -3974,7 +3950,9 @@
              placeholder="Phone number">
     </div>
 
-    <label>Pickup Location</label>
+    <label for="private-booking-pickup">
+      Pickup Location From Corralejo
+    </label>
 
     <div id="private-booking-pickup-options" style="margin:12px 0;">
 
@@ -4304,7 +4282,9 @@
     </div>
 
     <h1>Your details</h1>
-    <p class="subtitle">Enter your contact details for the booking confirmation.</p>
+    <p class="subtitle">
+      Enter your contact details for the booking confirmation.
+    </p>
 
   <div id="business-fields" style="display:none;"></div>
 
@@ -4383,7 +4363,9 @@
       We'll use this number for your booking confirmation.
     </div>
     
-    <label>Pickup location</label>
+    <label for="pickup-location">
+      Pickup Location From Corralejo
+    </label>
 
     <div id="business-pickup-options"
          style="display:none; margin:12px 0;">
