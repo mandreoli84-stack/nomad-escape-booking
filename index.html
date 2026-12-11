@@ -3858,7 +3858,9 @@
           CONTINUE BOOKING
         </button>
   
-        <p class="helper">
+        <p class="helper"
+           id="private-partner-status"
+           role="status">
           Waiting for authorization
         </p>
   
@@ -3872,7 +3874,7 @@
       </div>
   
     </section>
-    
+
   <!-- PRIVATE EXPERIENCE - GUEST CONTACT -->
   <section class="screen" id="screen-private-contact">
 
@@ -6319,6 +6321,109 @@ async function checkBusinessPassword() {
       validatePrivateGuestForm();
     }
   }
+ 
+  let privatePartnerCheckTimer = null;
+  let privatePartnerCheckRunning = false;
+  let privatePartnerAuthorization = null;
+  let privatePartnerCheckVersion = 0;
+
+  async function checkPrivatePartnerAuthorization() {
+    if (privatePartnerCheckRunning) return;
+
+    const screen = document.getElementById(
+      "screen-private-partner-contact"
+    );
+    if (!screen?.classList.contains("active")) return;
+
+    const button = document.getElementById(
+      "private-partner-continue"
+    );
+    const status = document.getElementById(
+      "private-partner-status"
+    );
+
+    const durationHours = parseInt(booking.duration, 10);
+    const token = businessSessionToken;
+    const version = privatePartnerCheckVersion;
+
+    privatePartnerCheckRunning = true;
+
+    try {
+      if (
+        booking.accessType !== "business" ||
+        !token ||
+        !/^[a-f0-9]{64}$/i.test(token) ||
+        ![4, 8].includes(durationHours)
+      ) {
+        throw new Error("INVALID_PARTNER_SESSION");
+      }
+
+      const { data, error } = await supabaseClient.rpc(
+        "partner_get_private_authorizations",
+        { p_token: token }
+      );
+
+      if (error) throw error;
+
+      if (
+        version !== privatePartnerCheckVersion ||
+        !screen.classList.contains("active") ||
+        token !== businessSessionToken ||
+        durationHours !== parseInt(booking.duration, 10)
+      ) return;
+
+      privatePartnerAuthorization = (
+        Array.isArray(data) ? data : []
+      ).find(item =>
+        Number(item.duration_hours) === durationHours
+      ) || null;
+
+      button.disabled = !privatePartnerAuthorization;
+
+      status.textContent = privatePartnerAuthorization
+        ? "Private Experience authorized. You can continue."
+        : "Waiting for authorization";
+
+    } catch (error) {
+      if (version === privatePartnerCheckVersion) {
+        privatePartnerAuthorization = null;
+        button.disabled = true;
+        status.textContent =
+          "Unable to verify authorization. Retrying...";
+      }
+
+      console.error("Partner Private authorization:", error);
+
+    } finally {
+      privatePartnerCheckRunning = false;
+    }
+  }
+
+  function startPrivatePartnerAuthorizationCheck() {
+    privatePartnerCheckVersion++;
+    privatePartnerAuthorization = null;
+
+    const button = document.getElementById(
+      "private-partner-continue"
+    );
+    button.disabled = true;
+
+    document.getElementById(
+      "private-partner-status"
+    ).textContent = "Checking authorization...";
+
+    if (privatePartnerCheckTimer !== null) {
+      clearInterval(privatePartnerCheckTimer);
+    }
+
+    checkPrivatePartnerAuthorization();
+
+    privatePartnerCheckTimer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        checkPrivatePartnerAuthorization();
+      }
+    }, 15000);
+  }
 
   function selectPrivateExperience(duration, price) {
     booking.tour = "Private Experience";
@@ -6332,21 +6437,15 @@ async function checkBusinessPassword() {
     }
 
     if (booking.accessType === "business") {
-      const continueButton = document.getElementById(
-        "private-partner-continue"
-      );
-
-      if (continueButton) {
-        continueButton.disabled = true;
-      }
-
       document.getElementById(
         "private-partner-duration"
       ).textContent = `${duration} · €${price}`;
 
       showScreen("screen-private-partner-contact");
+      startPrivatePartnerAuthorizationCheck();
     }
   }
+
   
   async function selectTour(tour, duration, price) {
   
