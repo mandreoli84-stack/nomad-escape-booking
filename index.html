@@ -4031,8 +4031,8 @@
 
     <div class="logo">
       <img src="logo.png"
-           alt="Nomad Escape Fuerteventura"
-           class="logo-image">
+            alt="Nomad Escape Fuerteventura"
+            class="logo-image">
     </div>
 
     <h1>Review your booking</h1>
@@ -4046,95 +4046,161 @@
         <div>
           <div class="review-label">Experience</div>
           <strong id="private-review-tour"></strong>
+          <div class="tour-meta" id="private-review-duration"></div>
         </div>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">▣</div>
         <div class="review-content">
           <div class="review-label">Date</div>
-          <strong id="private-review-date"></strong>
+          <div id="private-review-date"></div>
         </div>
       </div>
 
       <div class="review-row">
-        <div class="review-content">
-          <div class="review-label">Duration</div>
-          <strong id="private-review-duration"></strong>
-        </div>
-      </div>
-
-      <div class="review-row">
+        <div class="review-icon">◷</div>
         <div class="review-content">
           <div class="review-label">Departure Time</div>
-          <strong id="private-review-time"></strong>
+          <div id="private-review-time"></div>
         </div>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22"
+                fill="none" stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </div>
         <div class="review-content">
           <div class="review-label">Number of Passengers</div>
-          <strong id="private-review-people"></strong>
+          <div id="private-review-people"></div>
         </div>
+        <span class="edit"
+              onclick="showScreen('screen-private-partner-details')">
+          Edit
+        </span>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">▣</div>
         <div class="review-content">
           <div class="review-label">Partner Name</div>
-          <strong id="private-review-partner"></strong>
+          <div id="private-review-partner"></div>
         </div>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22"
+                fill="none" stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 21a8 8 0 0 1 16 0"/>
+          </svg>
+        </div>
         <div class="review-content">
           <div class="review-label">Guest Name</div>
-          <strong id="private-review-name"></strong>
+          <div id="private-review-name"></div>
         </div>
+        <span class="edit"
+              onclick="showScreen('screen-private-partner-details')">
+          Edit
+        </span>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">
+          <svg viewBox="0 0 32 32" width="22" height="22"
+                fill="#25D366" aria-hidden="true">
+            <path d="M16 3a13 13 0 0 0-11.1 19.8L3 29l6.4-1.7A13 13 0 1 0 16 3zm0 23.6a10.5 10.5 0 0 1-5.4-1.5l-.4-.2-3.8 1 1-3.7-.2-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-1.8-.9-3-1.6-4.2-3.6-.3-.5.3-.5.9-1.7.1-.2 0-.4 0-.6-.1-.2-.7-1.7-1-2.3-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.3 1.4 3.5c.2.2 2.4 3.7 5.9 5.2 2.2 1 3.1 1 4.2.8.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.3.2-1.5-.1-.2-.3-.3-.6-.4z"/>
+          </svg>
+        </div>
         <div class="review-content">
-          <div class="review-label">Guest WhatsApp</div>
-          <strong id="private-review-phone"></strong>
+          <div class="review-label">WhatsApp</div>
+          <div id="private-review-phone"></div>
         </div>
+        <span class="edit"
+              onclick="showScreen('screen-private-partner-details')">
+          Edit
+        </span>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22"
+                fill="none" stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path d="m3 7 9 6 9-6"/>
+          </svg>
+        </div>
         <div class="review-content">
           <div class="review-label">Guest Email</div>
-          <strong id="private-review-email"></strong>
+          <div id="private-review-email"></div>
         </div>
+        <span class="edit"
+              onclick="showScreen('screen-private-partner-details')">
+          Edit
+        </span>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+        </div>
         <div class="review-content">
-          <div class="review-label">Pickup Location</div>
-          <strong id="private-review-pickup"></strong>
+          <div class="review-label">Pickup location</div>
+          <div id="private-review-pickup"></div>
         </div>
+        <span class="edit"
+              onclick="showScreen('screen-private-partner-details')">
+          Edit
+        </span>
       </div>
 
       <div class="review-row">
+        <div class="review-icon">€</div>
         <div class="review-content">
           <div class="review-label">Tour Total</div>
-          <strong id="private-review-total"></strong>
+          <div id="private-review-total"></div>
         </div>
       </div>
 
     </div>
 
-    <div class="bottom-buttons">
-      <button class="secondary"
-              type="button"
-              onclick="showScreen('screen-private-partner-details')">
-        BACK
-      </button>
+    <button class="primary"
+            id="private-review-confirm"
+            type="button"
+            style="width:100%"
+            disabled>
+      CONFIRM BOOKING
+    </button>
 
-      <button class="primary"
-              id="private-review-confirm"
-              type="button"
-              disabled>
-        CONFIRM BOOKING
-      </button>
-    </div>
+    <button class="secondary"
+            type="button"
+            style="width:100%; margin-top:9px"
+            onclick="showScreen('screen-private-partner-details')">
+      BACK
+    </button>
 
   </section>
 
