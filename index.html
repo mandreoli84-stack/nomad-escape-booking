@@ -3913,21 +3913,6 @@
     <span id="private-booking-date" hidden></span>
     <span id="private-booking-summary" hidden></span>
     <span id="private-booking-time" hidden></span>
-    
-    <label id="private-booking-people-label">Passengers</label>
-
-    <div class="people-control">
-      <button class="counter-button"
-              type="button"
-              onclick="changePrivatePartnerPeople(-1)">−</button>
-
-      <div class="people-number"
-           id="private-booking-people">1</div>
-
-      <button class="counter-button"
-              type="button"
-              onclick="changePrivatePartnerPeople(1)">+</button>
-    </div>
 
     <label for="private-booking-name">Guest Name</label>
       <input id="private-booking-name"
@@ -3990,14 +3975,31 @@
     >
 
     <div
-      id="private-booking-pickup-suggestions"
-      class="pickup-suggestions"
-      aria-label="Suggested pickup locations"
-      hidden
-    >
-    </div>
+    id="private-booking-pickup-suggestions"
+    class="pickup-suggestions"
+    aria-label="Suggested pickup locations"
+    hidden
+  >
+  </div>
 
-    <div class="bottom-buttons">
+  <label id="private-booking-people-label">
+    Number of Passengers
+  </label>
+
+  <div class="people-control">
+    <button class="counter-button"
+            type="button"
+            onclick="changePrivatePartnerPeople(-1)">−</button>
+
+    <div class="people-number"
+         id="private-booking-people">1</div>
+
+    <button class="counter-button"
+            type="button"
+            onclick="changePrivatePartnerPeople(1)">+</button>
+  </div>
+
+  <div class="bottom-buttons">
       <button class="secondary"
               type="button"
               onclick="showScreen('screen-private-partner-contact'); startPrivatePartnerAuthorizationCheck();">
