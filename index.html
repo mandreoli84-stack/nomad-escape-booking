@@ -3783,6 +3783,96 @@
 
   </section>
   
+    <!-- PARTNER PRIVATE EXPERIENCE - CONTACT -->
+    <section class="screen" id="screen-private-partner-contact">
+
+      <div class="logo">
+        <img src="logo.png"
+             alt="Nomad Escape Fuerteventura"
+             class="logo-image">
+      </div>
+  
+      <h1>Contact Nomad Escape</h1>
+  
+      <p class="subtitle">
+        Please contact us to arrange your Private Experience.
+        Once agreed and authorized, you can continue
+        with your booking.
+      </p>
+  
+      <div class="panel" style="text-align:center;">
+        <strong>PRIVATE EXPERIENCE</strong>
+  
+        <p id="private-partner-duration"
+           style="font-size:18px; color:#246B80;
+                  font-weight:700; margin-bottom:0;">
+        </p>
+      </div>
+  
+      <div style="display:flex; flex-direction:column;
+                  gap:12px; margin-top:25px;">
+  
+        <a href="whatsapp://call?phone=34608020146"
+           style="display:flex; align-items:center;
+                  justify-content:center; min-height:54px;
+                  background:#25D366; color:white;
+                  border-radius:8px; text-decoration:none;
+                  font-weight:700;">
+          WHATSAPP CALL
+        </a>
+  
+        <a href="tel:+34608020146"
+           style="display:flex; align-items:center;
+                  justify-content:center; min-height:54px;
+                  background:#246B80; color:white;
+                  border-radius:8px; text-decoration:none;
+                  font-weight:700;">
+          PHONE CALL
+        </a>
+  
+        <a href="mailto:booking@nomadescapefuerteventura.com"
+           style="display:flex; align-items:center;
+                  justify-content:center; min-height:54px;
+                  background:white; color:#246B80;
+                  border:1px solid #246B80;
+                  border-radius:8px; text-decoration:none;
+                  font-weight:700;">
+          EMAIL NOMAD ESCAPE
+        </a>
+  
+      </div>
+  
+      <div class="panel"
+           style="text-align:center; margin-top:30px;">
+  
+        <p style="font-size:14px; line-height:1.5;">
+          Your booking will become available
+          once Nomad Escape authorizes
+          your Private Experience.
+        </p>
+  
+        <button class="primary"
+                id="private-partner-continue"
+                disabled
+                style="width:100%; min-height:54px;">
+          CONTINUE BOOKING
+        </button>
+  
+        <p class="helper">
+          Waiting for authorization
+        </p>
+  
+      </div>
+  
+      <div class="bottom-buttons">
+        <button class="secondary"
+                onclick="showScreen('screen-private-experience')">
+          BACK
+        </button>
+      </div>
+  
+    </section>
+    
   <!-- PRIVATE EXPERIENCE - GUEST CONTACT -->
   <section class="screen" id="screen-private-contact">
 
@@ -6235,9 +6325,26 @@ async function checkBusinessPassword() {
     booking.duration = duration;
     booking.pricePerPerson = 0;
     booking.tourTotal = price;
-  
+
     if (booking.accessType === "guest") {
       showScreen("screen-private-contact");
+      return;
+    }
+
+    if (booking.accessType === "business") {
+      const continueButton = document.getElementById(
+        "private-partner-continue"
+      );
+
+      if (continueButton) {
+        continueButton.disabled = true;
+      }
+
+      document.getElementById(
+        "private-partner-duration"
+      ).textContent = `${duration} · €${price}`;
+
+      showScreen("screen-private-partner-contact");
     }
   }
   
