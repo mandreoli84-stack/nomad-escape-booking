@@ -3935,6 +3935,15 @@
              placeholder="Phone number">
     </div>
 
+    <label for="private-booking-email">Guest Email</label>
+    <input id="private-booking-email"
+           type="email"
+           maxlength="100"
+           autocomplete="section-private-partner email"
+           autocapitalize="none"
+           spellcheck="false"
+           placeholder="Guest email address">
+
     <label for="private-booking-pickup">
       Pickup Location From Corralejo
     </label>
@@ -4009,8 +4018,121 @@
       <button class="primary"
               id="private-booking-details-continue"
               type="button"
+              onclick="openPrivatePartnerReview()"
               disabled>
         CONTINUE
+        </button>
+  </div>
+
+  </section>
+
+  <!-- PRIVATE EXPERIENCE - PARTNER REVIEW -->
+  <section class="screen" id="screen-private-partner-review">
+
+    <div class="logo">
+      <img src="logo.png"
+           alt="Nomad Escape Fuerteventura"
+           class="logo-image">
+    </div>
+
+    <h1>Review your booking</h1>
+    <p class="subtitle">
+      Please check everything before confirming.
+    </p>
+
+    <div class="review-card">
+
+      <div class="review-tour">
+        <div>
+          <div class="review-label">Experience</div>
+          <strong id="private-review-tour"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Date</div>
+          <strong id="private-review-date"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Duration</div>
+          <strong id="private-review-duration"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Departure Time</div>
+          <strong id="private-review-time"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Number of Passengers</div>
+          <strong id="private-review-people"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Partner Name</div>
+          <strong id="private-review-partner"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Guest Name</div>
+          <strong id="private-review-name"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Guest WhatsApp</div>
+          <strong id="private-review-phone"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Guest Email</div>
+          <strong id="private-review-email"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Pickup Location</div>
+          <strong id="private-review-pickup"></strong>
+        </div>
+      </div>
+
+      <div class="review-row">
+        <div class="review-content">
+          <div class="review-label">Tour Total</div>
+          <strong id="private-review-total"></strong>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="bottom-buttons">
+      <button class="secondary"
+              type="button"
+              onclick="showScreen('screen-private-partner-details')">
+        BACK
+      </button>
+
+      <button class="primary"
+              id="private-review-confirm"
+              type="button"
+              disabled>
+        CONFIRM BOOKING
       </button>
     </div>
 
@@ -6815,6 +6937,10 @@ async function checkBusinessPassword() {
       "private-booking-phone"
     ).value.replace(/\D/g, "");
 
+    const email = document.getElementById(
+      "private-booking-email"
+    ).value.trim();
+
     const pickup = document.getElementById(
       "private-booking-pickup"
     ).value.trim();
@@ -6830,6 +6956,8 @@ async function checkBusinessPassword() {
       phone.length >= 6 &&
       phone.length <= 15 &&
       prefix.length + phone.length - 1 <= 15 &&
+      email.length <= 100 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
       pickup.length >= 3 &&
       people >= 1 &&
       people <= 8;
@@ -6837,13 +6965,20 @@ async function checkBusinessPassword() {
     if (valid) {
       booking.guestName = name;
       booking.guestPhone = prefix + phone;
+      booking.guestEmail = email;
       booking.pickupLocation = pickup;
       booking.people = people;
     } else {
       booking.guestName = "";
       booking.guestPhone = "";
+      booking.guestEmail = "";
       booking.pickupLocation = "";
+
     }
+
+    document.getElementById(
+      "private-booking-details-continue"
+    ).disabled = !valid;
 
     return valid;
   }
@@ -6853,6 +6988,7 @@ async function checkBusinessPassword() {
       "private-booking-name",
       "private-booking-prefix",
       "private-booking-phone",
+      "private-booking-email",
       "private-booking-pickup"
     ];
 
@@ -6864,7 +7000,12 @@ async function checkBusinessPassword() {
 
     ids.forEach(id => {
       const input = document.getElementById(id);
-      input.oninput = validatePrivatePartnerDetails;
+      input.oninput = () => {
+        if (id === "private-booking-pickup") {
+          onPickupInput(input);
+        }
+        validatePrivatePartnerDetails();
+      };
     });
 
     prefix.onchange = validatePrivatePartnerDetails;
@@ -6881,6 +7022,49 @@ async function checkBusinessPassword() {
 
     preparePrivatePartnerPickup();
     validatePrivatePartnerDetails();
+  }
+
+  function openPrivatePartnerReview() {
+    if (!validatePrivatePartnerDetails()) return;
+
+    const authorization = privatePartnerAuthorization;
+    const durationHours = parseInt(booking.duration, 10);
+
+    if (
+      booking.accessType !== "business" ||
+      !businessSessionToken ||
+      !authorization ||
+      ![4, 8].includes(durationHours) ||
+      Number(authorization.duration_hours) !== durationHours ||
+      booking.privateAuthorizationId !== authorization.authorization_id ||
+      booking.startsAt !== authorization.starts_at
+    ) {
+      alert("Private Experience authorization required.");
+      return;
+    }
+
+    const values = {
+      "private-review-tour": "Private Experience",
+      "private-review-date":
+        document.getElementById("private-booking-date").textContent,
+      "private-review-duration": `${durationHours} hours`,
+      "private-review-time":
+        document.getElementById("private-booking-time").textContent,
+      "private-review-people": String(booking.people),
+      "private-review-partner": booking.businessPartnerName || "",
+      "private-review-name": booking.guestName,
+      "private-review-phone": booking.guestPhone,
+      "private-review-email": booking.guestEmail,
+      "private-review-pickup": booking.pickupLocation,
+      "private-review-total":
+        durationHours === 4 ? "€299" : "€449"
+    };
+
+    Object.entries(values).forEach(([id, value]) => {
+      document.getElementById(id).textContent = value;
+    });
+
+    showScreen("screen-private-partner-review");
   }
 
   async function selectTour(tour, duration, price) {
