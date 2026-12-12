@@ -1451,7 +1451,7 @@ const dayButton = event.target.closest('[data-day-lock]');
     slotLockRunning = false;
 
     if (event.data.cancelled) return;
-   
+
     if (!event.data.success) {
       const message = String(event.data.message || '');
 
@@ -1460,10 +1460,28 @@ const dayButton = event.target.closest('[data-day-lock]');
           'LOCK NOT ALLOWED\n\n' +
           'This time slot contains active reservations.'
         );
+      } else if (
+        message.includes('PRIVATE_BOOKING_HAS_PROTECTED_RECORDS')
+      ) {
+        alert(
+          'PRIVATE CANCELLATION BLOCKED\n\n' +
+          'This booking has protected payment or accounting records.'
+        );
       } else {
-        alert('OPERATION FAILED\n\n' + (message || 'Please try again.'));
+        alert(
+          'OPERATION FAILED\n\n' +
+          (message || 'Please try again.')
+        );
       }
       return;
+    }
+
+    if (event.data.result === 'PRIVATE_BOOKING_DELETED') {
+      alert(
+        'PRIVATE BOOKING DELETED\n\n' +
+        'The VP booking and its associated private authorization ' +
+        'have been permanently deleted.'
+      );
     }
 
     requestRunning = false;
