@@ -90,7 +90,7 @@ export default async function handler(req, res) {
       key,
       'bookings',
       { booking_code: BOOKING_CODE },
-      'booking_code,booking_source,status,payment_status,customer_id,trip_id,passengers,pickup_location,business_name,price_total,deposit_amount,balance_amount'
+      'booking_code,booking_source,service_type,business_service_key,starts_at,status,payment_status,customer_id,trip_id,passengers,pickup_location,business_name,price_total,deposit_amount,balance_amount'
     );
 
     if (
@@ -104,7 +104,11 @@ export default async function handler(req, res) {
 
     const b = bookings[0];
 
-    if (!b.customer_id || !b.trip_id) {
+    const isPrivate =
+      b.service_type === 'private' &&
+      b.booking_source === 'business';
+
+    if (!b.customer_id || (!isPrivate && !b.trip_id)) {
       return jsonError(res, 422, 'BOOKING_RELATIONS_MISSING');
     }
 
@@ -114,23 +118,36 @@ export default async function handler(req, res) {
         { id: b.customer_id },
         'full_name,phone'
       ),
-      selectRows(
-        base, key, 'trips',
-        { id: b.trip_id },
-        'title,starts_at'
-      )
+      isPrivate
+        ? Promise.resolve([])
+        : selectRows(
+            base, key, 'trips',
+            { id: b.trip_id },
+            'title,starts_at'
+          )
     ]);
 
-    if (customers.length !== 1 || trips.length !== 1) {
+    if (customers.length !== 1 || (!isPrivate && trips.length !== 1)) {
       return jsonError(res, 422, 'RELATED_DATA_NOT_FOUND');
+    }
+
+    const privateTourTitle =
+      b.business_service_key === 'private_4h'
+        ? 'Private Experience — 4 Hours'
+        : b.business_service_key === 'private_8h'
+          ? 'Private Experience — 8 Hours'
+          : '';
+
+    if (isPrivate && (!privateTourTitle || !b.starts_at)) {
+      return jsonError(res, 422, 'PRIVATE_BOOKING_DATA_MISSING');
     }
 
     const d = {
       booking_code: b.booking_code,
       guest_name: customers[0].full_name,
       whatsapp: customers[0].phone,
-      tour: trips[0].title,
-      starts_at: trips[0].starts_at,
+      tour: isPrivate ? privateTourTitle : trips[0].title,
+      starts_at: isPrivate ? b.starts_at : trips[0].starts_at,  
       passengers: b.passengers,
       pickup_location: b.pickup_location,
       partner_name: b.business_name,
