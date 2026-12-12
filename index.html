@@ -4191,7 +4191,7 @@
             id="private-review-confirm"
             type="button"
             style="width:100%"
-            disabled>
+            onclick="confirmPrivatePartnerBooking()">
       CONFIRM BOOKING
     </button>
 
@@ -7131,6 +7131,135 @@ async function checkBusinessPassword() {
     });
 
     showScreen("screen-private-partner-review");
+  }
+
+  // PRIVATE PARTNER VP — booking confirmation
+  let privatePartnerBookingInProgress = false;
+  let privatePartnerBookingAttempt = null;
+
+  async function confirmPrivatePartnerBooking() {
+    if (privatePartnerBookingInProgress) return;
+
+    const button = document.getElementById("private-review-confirm");
+    if (!button || !document.getElementById(
+      "screen-private-partner-review"
+    )?.classList.contains("active")) return;
+
+    if (!validatePrivatePartnerDetails()) {
+      alert("Please check the customer details.");
+      return;
+    }
+
+    const authorization = privatePartnerAuthorization;
+    const durationHours = parseInt(booking.duration, 10);
+    const authorizationId = booking.privateAuthorizationId;
+
+    if (
+      booking.accessType !== "business" ||
+      !/^[a-f0-9]{64}$/i.test(businessSessionToken || "") ||
+      !authorization ||
+      authorization.authorization_id !== authorizationId ||
+      authorization.starts_at !== booking.startsAt ||
+      Number(authorization.duration_hours) !== durationHours ||
+      ![4, 8].includes(durationHours)
+    ) {
+      alert("Private Experience authorization required.");
+      return;
+    }
+
+    const payload = {
+      token: businessSessionToken,
+      authorizationId,
+      passengers: booking.people,
+      customerName: booking.guestName,
+      customerPhone: booking.guestPhone,
+      pickupLocation: booking.pickupLocation,
+      notes: null
+    };
+
+    const fingerprint = JSON.stringify(payload);
+
+    if (
+      !privatePartnerBookingAttempt ||
+      privatePartnerBookingAttempt.fingerprint !== fingerprint
+    ) {
+      privatePartnerBookingAttempt = {
+        fingerprint,
+        requestId: crypto.randomUUID()
+      };
+    }
+
+    payload.requestId = privatePartnerBookingAttempt.requestId;
+
+    privatePartnerBookingInProgress = true;
+    button.disabled = true;
+    button.textContent = "CONFIRMING...";
+
+    try {
+      const { data, error } = await supabaseClient.functions.invoke(
+        "business-private-booking",
+        { body: payload }
+      );
+
+      if (error || data?.ok !== true ||
+          typeof data.bookingCode !== "string" ||
+          !/^VP-(?:\d{2}|\d{4})-[A-F0-9]{8}$/.test(data.bookingCode)) {
+        console.error("Private VP confirmation:", {
+          error,
+          data,
+          requestId: payload.requestId
+        });
+
+        throw new Error(
+          "We could not verify the booking. It may already be confirmed. " +
+          "Do not start another booking. Contact Nomad Escape."
+        );
+      }
+
+      booking.bookingCode = data.bookingCode;
+
+      const amounts = [
+        data.totalAmount,
+        data.commissionAmount,
+        data.balanceAmount
+      ].map(Number);
+
+      const amountsVerified =
+        data.receiptPending !== true &&
+        [data.totalAmount, data.commissionAmount, data.balanceAmount]
+          .every(v => v !== null && v !== undefined && v !== "") &&
+        amounts.every(Number.isInteger) &&
+        amounts.every(v => v >= 0) &&
+        amounts[0] === amounts[1] + amounts[2] &&
+        amounts[0] === (durationHours === 4 ? 299 : 449);
+
+      if (amountsVerified) {
+        booking.businessTotalAmount = amounts[0];
+        booking.businessCommissionAmount = amounts[1];
+        booking.businessBalanceAmount = amounts[2];
+      }
+
+      button.textContent = "BOOKING CONFIRMED";
+
+      alert(
+        "Booking confirmed!\n\n" +
+        "Booking code: " + data.bookingCode +
+        (amountsVerified
+          ? "\nTour total: €" + amounts[0] +
+            "\nPartner amount: €" + amounts[1] +
+            "\nBalance due: €" + amounts[2]
+          : "\nFinancial details pending verification.") +
+        "\n\nDo not submit another booking."
+      );
+
+    } catch (error) {
+      console.error("Private Partner booking:", error);
+      alert(error.message || "Booking status uncertain. Contact Nomad Escape.");
+      button.disabled = false;
+      button.textContent = "VERIFY BOOKING AGAIN";
+    } finally {
+      privatePartnerBookingInProgress = false;
+    }
   }
 
   async function selectTour(tour, duration, price) {
