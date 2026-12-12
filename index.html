@@ -2218,9 +2218,14 @@
                 : "CONFIRM UNLOCK",
             `${slotDate}\n${slotLabel}\nMain van\n\n` +
             (isPrivateUnlock
-              ? "WARNING: This will revoke the Private authorization. " +
-                "If already booked, the Private booking will be cancelled. " +
-                "Payments and refunds must be handled separately.\n\n" +
+              ? "WARNING: PERMANENT DELETION\n\n" +
+                "If this Private has already been booked, the VP booking, " +
+                "its authorization and associated customer data will be " +
+                "permanently deleted from the database, provided there " +
+                "are no protected payment records.\n\n" +
+                "If it has not been booked, only the authorization " +
+                "and its reserved slots will be removed.\n\n" +
+                "THIS ACTION CANNOT BE UNDONE.\n\n" +
                 "Do you want to continue?"
               : action === "lock"
                 ? "Block new bookings for this time slot?"
@@ -2266,7 +2271,7 @@
 
             const expectedResults = action === "lock"
               ? ["LOCKED"]
-              : ["UNLOCKED", "PRIVATE_UNLOCKED"];
+              : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
             
             if (!data || !expectedResults.includes(data.result)) {
               throw new Error(
@@ -2278,7 +2283,8 @@
 
             iframe.contentWindow.postMessage({
               type: "NEF_V4_SLOT_LOCK_RESULT",
-              success: true
+              success: true,
+              result: data.result
             }, "*");
 
           } catch (error) {
