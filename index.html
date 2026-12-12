@@ -3879,7 +3879,7 @@
         <button class="primary"
                 id="private-partner-continue"
                 type="button"
-                onclick="openPrivatePartnerBookingDetails()"
+                onclick="openPrivatePartnerSelection()"
                 disabled
                 style="width:100%; min-height:54px;">
           CONTINUE BOOKING
@@ -6100,6 +6100,11 @@ async function createAssistedBooking() {
     }
 
     privatePartnerAuthorization = null;
+    privatePartnerBookingAttempt = null;
+
+    booking.privateAuthorizationId = null;
+    booking.startsAt = null;
+    booking.endsAt = null;
 
     localStorage.removeItem("nomad_business_session_token");
     localStorage.removeItem("nomad_business_partner_name");
@@ -6740,7 +6745,7 @@ async function checkBusinessPassword() {
   let privatePartnerCheckRunning = false;
   let privatePartnerAuthorization = null;
   let privatePartnerCheckVersion = 0;
-
+  
   async function checkPrivatePartnerAuthorization() {
     if (privatePartnerCheckRunning) return;
 
@@ -6756,7 +6761,6 @@ async function checkBusinessPassword() {
       "private-partner-status"
     );
 
-    const durationHours = parseInt(booking.duration, 10);
     const token = businessSessionToken;
     const version = privatePartnerCheckVersion;
 
@@ -6765,9 +6769,7 @@ async function checkBusinessPassword() {
     try {
       if (
         booking.accessType !== "business" ||
-        !token ||
-        !/^[a-f0-9]{64}$/i.test(token) ||
-        ![4, 8].includes(durationHours)
+        !/^[a-f0-9]{64}$/i.test(token || "")
       ) {
         throw new Error("INVALID_PARTNER_SESSION");
       }
@@ -6782,20 +6784,21 @@ async function checkBusinessPassword() {
       if (
         version !== privatePartnerCheckVersion ||
         !screen.classList.contains("active") ||
-        token !== businessSessionToken ||
-        durationHours !== parseInt(booking.duration, 10)
+        token !== businessSessionToken
       ) return;
 
-      privatePartnerAuthorization = (
-        Array.isArray(data) ? data : []
-      ).find(item =>
-        Number(item.duration_hours) === durationHours
-      ) || null;
+      const available = (Array.isArray(data) ? data : [])
+        .filter(item =>
+          [4, 8].includes(Number(item.duration_hours)) &&
+          typeof item.authorization_id === "string" &&
+          Date.parse(item.starts_at) > Date.now()
+        );
 
-      button.disabled = !privatePartnerAuthorization;
+      privatePartnerAuthorization = null;
 
-      status.textContent = privatePartnerAuthorization
-        ? "Private Experience authorized. You can continue."
+      button.disabled = available.length === 0;
+      status.textContent = available.length
+        ? `${available.length} Private Experience(s) available.`
         : "Waiting for authorization";
 
     } catch (error) {
@@ -6807,11 +6810,11 @@ async function checkBusinessPassword() {
       }
 
       console.error("Partner Private authorization:", error);
-
     } finally {
       privatePartnerCheckRunning = false;
     }
   }
+
 
   function startPrivatePartnerAuthorizationCheck() {
     privatePartnerCheckVersion++;
@@ -6851,6 +6854,14 @@ async function checkBusinessPassword() {
     }
 
     if (booking.accessType === "business") {
+      // Reset previous Private authorization and booking attempt.
+      privatePartnerAuthorization = null;
+      privatePartnerBookingAttempt = null;
+
+      booking.privateAuthorizationId = null;
+      booking.startsAt = null;
+      booking.endsAt = null;
+
       document.getElementById(
         "private-partner-duration"
       ).textContent = `${duration} · €${price}`;
@@ -6859,6 +6870,240 @@ async function checkBusinessPassword() {
       startPrivatePartnerAuthorizationCheck();
     }
   }
+
+  async function openPrivatePartnerSelection() {
+    if (
+      booking.accessType !== "business" ||
+      !/^[a-f0-9]{64}$/i.test(businessSessionToken || "")
+    ) return;
+
+    if (document.getElementById("private-selection-dialog")) return;
+
+    const token = businessSessionToken;
+    const dialog = document.createElement("dialog");
+    dialog.id = "private-selection-dialog";
+
+    dialog.style.cssText =
+      "border:1px solid #d9e0e3;border-radius:12px;" +
+      "padding:22px;width:calc(100% - 32px);" +
+      "max-width:390px;color:#10233b;" +
+      "box-shadow:0 12px 40px rgba(0,0,0,.2);";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "SELECT PRIVATE EXPERIENCE";
+    heading.style.cssText =
+      "margin:0 0 16px;text-align:center;";
+
+    const status = document.createElement("p");
+    status.textContent = "Loading available experiences...";
+    status.style.cssText =
+      "font-size:13px;color:#607985;text-align:center;";
+
+    const options = document.createElement("div");
+    options.style.cssText =
+      "display:flex;flex-direction:column;gap:10px;" +
+      "max-height:50vh;overflow-y:auto;";
+
+    const actions = document.createElement("div");
+    actions.style.cssText =
+      "display:flex;gap:10px;margin-top:22px;";
+
+    const cancel = document.createElement("button");
+    cancel.className = "secondary";
+    cancel.textContent = "CANCEL";
+    cancel.style.flex = "1";
+
+    const proceed = document.createElement("button");
+    proceed.className = "primary";
+    proceed.textContent = "CONTINUE";
+    proceed.disabled = true;
+    proceed.style.flex = "1";
+
+    actions.append(cancel, proceed);
+    dialog.append(heading, status, options, actions);
+    document.body.appendChild(dialog);
+
+    let selectedId = null;
+    let available = [];
+    let running = false;
+    let closed = false;
+    let submitting = false;
+    let timer = null;
+
+    const formatDeparture = value =>
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Atlantic/Canary",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).format(new Date(value));
+
+    function render() {
+      options.replaceChildren();
+
+      if (!available.some(
+        item => item.authorization_id === selectedId
+      )) {
+        selectedId = null;
+      }
+
+      available.forEach(item => {
+        const label = document.createElement("label");
+        label.style.cssText =
+          "display:flex;align-items:center;gap:12px;" +
+          "margin:0;padding:14px;border:1px solid #d9e0e3;" +
+          "border-radius:9px;cursor:pointer;";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "private-authorization-choice";
+        radio.value = item.authorization_id;
+        radio.checked = selectedId === item.authorization_id;
+        radio.style.cssText = "width:20px;flex-shrink:0;";
+
+        const description = document.createElement("span");
+        const hours = Number(item.duration_hours);
+
+        description.textContent =
+          `${formatDeparture(item.starts_at)} · ` +
+          `Private ${hours}h · €${hours === 4 ? 299 : 449}`;
+
+        radio.addEventListener("change", () => {
+          selectedId = item.authorization_id;
+          proceed.disabled = false;
+        });
+
+        label.append(radio, description);
+        options.appendChild(label);
+      });
+
+      proceed.disabled = !selectedId;
+
+      status.textContent = available.length
+        ? `${available.length} authorized experience(s) available.`
+        : "No available Private Experiences.";
+    }
+
+    async function refresh() {
+      if (running || closed || submitting) return;
+      running = true;
+
+      try {
+        const { data, error } = await supabaseClient.rpc(
+          "partner_get_private_authorizations",
+          { p_token: token }
+        );
+
+        if (error) throw error;
+
+        if (
+          closed ||
+          token !== businessSessionToken ||
+          booking.accessType !== "business"
+        ) {
+          closeDialog();
+          return;
+        }
+
+        available = (Array.isArray(data) ? data : [])
+          .filter(item =>
+            [4, 8].includes(Number(item.duration_hours)) &&
+            typeof item.authorization_id === "string" &&
+            Date.parse(item.starts_at) > Date.now()
+          )
+          .sort((a, b) =>
+            Date.parse(a.starts_at) - Date.parse(b.starts_at)
+          );
+
+        render();
+      } catch (error) {
+        if (closed) return;
+        console.error("Private selection refresh:", error);
+        available = [];
+        selectedId = null;
+        render();
+        status.textContent =
+          "Unable to load experiences. Retrying...";
+      } finally {
+        running = false;
+      }
+    }
+
+    function closeDialog() {
+      if (closed) return;
+      closed = true;
+      if (timer !== null) clearInterval(timer);
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }
+
+    cancel.addEventListener("click", closeDialog);
+    dialog.addEventListener("close", closeDialog);
+
+    proceed.addEventListener("click", async () => {
+      if (!selectedId || submitting) return;
+
+      submitting = true;
+      proceed.disabled = true;
+      cancel.disabled = true;
+      status.textContent = "Verifying selected experience...";
+
+      try {
+        const { data, error } = await supabaseClient.rpc(
+          "partner_get_private_authorizations",
+          { p_token: token }
+        );
+
+        if (error) throw error;
+
+        const authorization = (Array.isArray(data) ? data : [])
+          .find(item =>
+            item.authorization_id === selectedId &&
+            [4, 8].includes(Number(item.duration_hours)) &&
+            Date.parse(item.starts_at) > Date.now()
+          );
+
+        if (
+          !authorization ||
+          token !== businessSessionToken ||
+          booking.accessType !== "business"
+        ) {
+          throw new Error("AUTHORIZATION_UNAVAILABLE");
+        }
+
+        closeDialog();
+        continueWithSelectedPrivateAuthorization(authorization);
+
+      } catch (error) {
+        console.error("Private selection:", error);
+        selectedId = null;
+        available = [];
+        render();
+        status.textContent =
+          "Unable to verify experience. Please try again.";
+      } finally {
+        submitting = false;
+        cancel.disabled = false;
+        if (!closed) await refresh();
+      }
+    });
+
+    dialog.showModal();
+    await refresh();
+
+    if (!closed) {
+      timer = setInterval(() => {
+        if (document.visibilityState === "visible") {
+          refresh();
+        }
+      }, 15000);
+    }
+  }
+
 
   function changePrivatePartnerPeople(delta) {
     const current = Number(
@@ -6875,76 +7120,81 @@ async function checkBusinessPassword() {
     validatePrivatePartnerDetails();
   }
 
-  function openPrivatePartnerBookingDetails() {
-    const authorization = privatePartnerAuthorization;
-    const durationHours = parseInt(booking.duration, 10);
+  function continueWithSelectedPrivateAuthorization(authorization) {
+  const durationHours = Number(authorization?.duration_hours);
+  const departure = new Date(authorization?.starts_at);
 
-    if (
-      booking.accessType !== "business" ||
-      !businessSessionToken ||
-      !authorization ||
-      ![4, 8].includes(durationHours) ||
-      Number(authorization.duration_hours) !== durationHours
-    ) {
-      alert("Private Experience authorization required.");
-      return;
-    }
-
-    const departure = new Date(authorization.starts_at);
-
-    if (Number.isNaN(departure.getTime())) {
-      alert("Invalid authorized departure time.");
-      return;
-    }
-
-    const date = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Atlantic/Canary",
-      day: "2-digit",
-      month: "long",
-      year: "numeric"
-    }).format(departure);
-
-    const time = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Atlantic/Canary",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    }).format(departure);
-
-    document.getElementById(
-      "private-booking-date"
-    ).textContent = formatDateWithOrdinal(date);
-
-    document.getElementById(
-      "private-booking-summary"
-    ).textContent = `${durationHours} hours`;
-
-    document.getElementById(
-      "private-booking-time"
-    ).textContent = time;
-
-    booking.people = 1;
-
-    document.getElementById(
-      "private-booking-people"
-    ).textContent = "1";
-
-    // Keep the authorized departure for the next booking steps.
-    booking.privateAuthorizationId = authorization.authorization_id;
-    booking.startsAt = authorization.starts_at;
-    booking.endsAt = authorization.ends_at;
-
-    // Prevent an old polling response from changing this authorization.
-    privatePartnerCheckVersion++;
-
-    if (privatePartnerCheckTimer !== null) {
-      clearInterval(privatePartnerCheckTimer);
-      privatePartnerCheckTimer = null;
-    }
-
-    initializePrivatePartnerDetails();
-    showScreen("screen-private-partner-details");
+  if (
+    booking.accessType !== "business" ||
+    !businessSessionToken ||
+    !authorization?.authorization_id ||
+    ![4, 8].includes(durationHours) ||
+    !Number.isFinite(departure.getTime()) ||
+    departure.getTime() <= Date.now()
+  ) {
+    alert("This Private Experience is no longer available.");
+    return;
   }
+
+  privatePartnerAuthorization = authorization;
+
+  booking.tour = "Private Experience";
+  booking.duration = `${durationHours} hours`;
+  booking.pricePerPerson = 0;
+  booking.tourTotal = durationHours === 4 ? 299 : 449;
+  booking.privateAuthorizationId = authorization.authorization_id;
+  booking.startsAt = authorization.starts_at;
+  booking.endsAt = authorization.ends_at;
+
+  const date = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Atlantic/Canary",
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+  }).format(departure);
+
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Atlantic/Canary",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(departure);
+
+  document.getElementById("private-booking-date")
+  .textContent = date;
+
+  document.getElementById("private-booking-summary")
+    .textContent = `${durationHours} hours`;
+
+  document.getElementById("private-booking-time")
+    .textContent = time;
+
+  booking.people = 1;
+
+  document.getElementById("private-booking-people")
+    .textContent = "1";
+
+  privatePartnerCheckVersion++;
+
+  if (privatePartnerCheckTimer !== null) {
+    clearInterval(privatePartnerCheckTimer);
+    privatePartnerCheckTimer = null;
+  }
+
+  privatePartnerBookingAttempt = null;
+
+  const confirmButton = document.getElementById(
+    "private-review-confirm"
+  );
+
+  if (confirmButton) {
+    confirmButton.disabled = false;
+    confirmButton.textContent = "CONFIRM BOOKING";
+  }
+
+  initializePrivatePartnerDetails();
+  showScreen("screen-private-partner-details");
+}
 
   function preparePrivatePartnerPickup() {
     const options = document.getElementById(
