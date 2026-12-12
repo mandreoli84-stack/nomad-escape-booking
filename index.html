@@ -4833,7 +4833,7 @@
   </div>
 </div>
 
-<div class="info-note"
+<div class="info-note" id="confirmation-minimum-participants-note"
      style="display:flex; align-items:center; gap:12px; font-size:14px; line-height:1.35; margin-top:14px; text-align:left;">
   <span style="width:28px; flex-shrink:0; font-size:21px; text-align:center;"
         aria-hidden="true">ⓘ</span>
@@ -6515,7 +6515,13 @@ async function checkBusinessPassword() {
 
     if (id === "screen-confirmation") {
       const isPartner = booking.accessType === "business";
-  
+      const minimumParticipantsNote =
+      document.getElementById("confirmation-minimum-participants-note");
+
+    if (minimumParticipantsNote) {
+      minimumParticipantsNote.style.display =
+        booking.bookingCode?.startsWith("VP-") ? "none" : "flex";
+    }
       document.getElementById("confirmation-back-button").style.display =
         isPartner ? "none" : "";
   
@@ -7489,24 +7495,53 @@ async function checkBusinessPassword() {
         amounts[0] === amounts[1] + amounts[2] &&
         amounts[0] === (durationHours === 4 ? 299 : 449);
 
-      if (amountsVerified) {
+        if (amountsVerified) {
         booking.businessTotalAmount = amounts[0];
         booking.businessCommissionAmount = amounts[1];
         booking.businessBalanceAmount = amounts[2];
+        booking.tourTotal = amounts[0];
       }
 
       button.textContent = "BOOKING CONFIRMED";
 
-      alert(
-        "Booking confirmed!\n\n" +
-        "Booking code: " + data.bookingCode +
-        (amountsVerified
-          ? "\nTour total: €" + amounts[0] +
-            "\nPartner amount: €" + amounts[1] +
-            "\nBalance due: €" + amounts[2]
-          : "\nFinancial details pending verification.") +
-        "\n\nDo not submit another booking."
-      );
+      booking.businessAmountsVerified = amountsVerified;
+      booking.name = booking.guestName;
+      booking.phone = booking.guestPhone;
+      booking.pickup = booking.pickupLocation;
+      booking.date =
+        document.getElementById("private-booking-date").textContent;
+
+      const confirmationFields = {
+        "confirmation-booking-code": booking.bookingCode,
+        "confirmation-partner": booking.businessPartnerName || "",
+        "confirmation-customer": booking.guestName,
+        "confirmation-phone": booking.guestPhone,
+        "confirmation-pickup": booking.pickupLocation,
+        "confirmation-tour": `Private Experience ${durationHours}h`,
+        "confirmation-date-time":
+          formatDateWithOrdinal(booking.date) + " · " +
+          formatBookingDepartureTime(),
+        "confirmation-people":
+          booking.people + (booking.people === 1 ? " person" : " people"),
+        "confirmation-total": amountsVerified
+          ? `€${amounts[0]}`
+          : "Pending verification",
+        "confirmation-deposit": amountsVerified
+          ? `€${amounts[1]}`
+          : "Pending verification",
+        "confirmation-balance": amountsVerified
+          ? `€${amounts[2]}`
+          : "Pending verification"
+      };
+
+      Object.entries(confirmationFields).forEach(([id, value]) => {
+        document.getElementById(id).textContent = value;
+      });
+
+      document.getElementById("confirmation-deposit-label")
+        .textContent = "Partner Commission";
+
+      showScreen("screen-confirmation");
 
     } catch (error) {
       console.error("Private Partner booking:", error);
@@ -9617,10 +9652,11 @@ async function downloadGuestBookingPDF() {
 
     const time = formatBookingDepartureTime();
 
-    const countryCode =
-      document.getElementById("country-code").value;
-
-    const fullPhone = countryCode + " " + booking.phone;
+    const fullPhone =
+      booking.bookingCode?.startsWith("VP-")
+        ? booking.guestPhone
+        : document.getElementById("country-code").value +
+          " " + booking.phone;
 
     const doc = new window.jspdf.jsPDF();
 
@@ -9703,7 +9739,9 @@ async function downloadGuestBookingPDF() {
     
     const rows = [
       ["Booking Code", booking.bookingCode],
-      ["Tour", booking.tour],
+      ["Tour", booking.bookingCode?.startsWith("VP-")
+        ? `Private Experience ${parseInt(booking.duration, 10)}h`
+        : booking.tour],
       ["Date / Time", formatDateWithOrdinal(booking.date) + " / " + time],
       ["People", booking.people],
       ["Partner Commission", "EUR " + booking.businessCommissionAmount],
