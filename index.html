@@ -2175,6 +2175,68 @@
           return;
         }
 
+        // PRIVATE VP — Operational departure time only
+        if (event.data?.type === "NEF_V4_PRIVATE_OPERATIONAL_TIME") {
+          const activeScreen = document.getElementById(
+            "screen-admin-booking-overview"
+          );
+
+          if (!activeScreen?.classList.contains("active")) return;
+
+          const { bookingId, newTime } = event.data;
+
+          const sendResult = result => {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_PRIVATE_OPERATIONAL_TIME_RESULT",
+              bookingId,
+              ...result
+            }, "*");
+          };
+
+          try {
+            if (
+              typeof bookingId !== "string" ||
+              !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(bookingId) ||
+              typeof newTime !== "string" ||
+              !/^([01]\d|2[0-3]):[0-5]\d$/.test(newTime)
+            ) {
+              throw new Error("Invalid operational time request");
+            }
+
+            const { data: authData, error: authError } =
+              await supabaseClient.auth.getUser();
+
+            if (authError || !authData?.user) {
+              throw new Error("Admin login required");
+            }
+
+            const { error } = await supabaseClient.rpc(
+              "admin_set_private_operational_time",
+              {
+                p_booking_id: bookingId,
+                p_operational_time: newTime + ":00"
+              }
+            );
+
+            if (error) throw error;
+
+            sendResult({
+              success: true,
+              operationalTime: newTime
+            });
+
+          } catch (error) {
+            console.error("Private operational time:", error);
+
+            sendResult({
+              success: false,
+              message: error.message || "Unable to save operational time"
+            });
+          }
+
+          return;
+        }
+        
         if (event.data?.type === "NEF_V4_SLOT_LOCK") {
           const activeScreen = document.getElementById(
             "screen-admin-booking-overview"
@@ -2458,38 +2520,49 @@
           const lockTo = to.slice(0, 10);
           
           
-          const [seatsResult, slotsResult, locksResult, privateResult] =
-            await Promise.all([
-              supabaseClient.rpc(
-                "admin_booking_overview_v4",
-                { p_from: from, p_to: to }
-              ),
-              supabaseClient.rpc(
-                "admin_booking_overview_v4_slots",
-                { p_from: from, p_to: to }
-              ),
-              supabaseClient.rpc(
-                "admin_get_vehicle_slot_locks",
-                { p_from: lockFrom, p_to: lockTo }
-              ),
-              supabaseClient.rpc(
-                "admin_get_private_partner_authorizations",
-                { p_from: lockFrom, p_to: lockTo }
-              )
-            ]);
-          
+          const [
+            seatsResult,
+            slotsResult,
+            locksResult,
+            privateResult,
+            operationalResult
+          ] = await Promise.all([
+            supabaseClient.rpc(
+              "admin_booking_overview_v4",
+              { p_from: from, p_to: to }
+            ),
+            supabaseClient.rpc(
+              "admin_booking_overview_v4_slots",
+              { p_from: from, p_to: to }
+            ),
+            supabaseClient.rpc(
+              "admin_get_vehicle_slot_locks",
+              { p_from: lockFrom, p_to: lockTo }
+            ),
+            supabaseClient.rpc(
+              "admin_get_private_partner_authorizations",
+              { p_from: lockFrom, p_to: lockTo }
+            ),
+            supabaseClient.rpc(
+              "admin_get_private_operational_times",
+              { p_from: lockFrom, p_to: lockTo }
+            )
+          ]);
+
           if (seatsResult.error) throw seatsResult.error;
           if (slotsResult.error) throw slotsResult.error;
           if (locksResult.error) throw locksResult.error;
           if (privateResult.error) throw privateResult.error;
-          
+          if (operationalResult.error) throw operationalResult.error;
+
           if (iframe.contentWindow === event.source) {
             iframe.contentWindow.postMessage({
               type: "NEF_V4_REAL_DATA",
               trips: seatsResult.data || [],
               slotDetails: slotsResult.data || [],
               manualLocks: locksResult.data || [],
-              privateAuthorizations: privateResult.data || []
+              privateAuthorizations: privateResult.data || [],
+              privateOperationalTimes: operationalResult.data || []
             }, "*");
           }
     
@@ -11378,7 +11451,32 @@ async function downloadGuestBookingPDF() {
           throw new Error("Unexpected bookings response.");
         }
 
-        driverBookings = data;
+        const { data: operationalTimes, error: operationalError } =
+          await supabaseClient.rpc(
+            "admin_get_private_operational_times",
+            {
+              p_from: date,
+              p_to: date
+            }
+          );
+
+        if (operationalError) throw operationalError;
+
+        const operationalByBooking = new Map(
+          (operationalTimes || []).map(item => [
+            item.booking_id,
+            item.operational_time
+          ])
+        );
+
+        driverBookings = data.map(item => ({
+          ...item,
+          operational_time:
+            String(item.booking_code || "").startsWith("VP-")
+              ? operationalByBooking.get(item.booking_id) || null
+              : null
+        }));
+
         renderDriverDashboard();
         message.textContent = data.length === 0
           ? "No bookings found for the selected date."
@@ -11396,13 +11494,49 @@ async function downloadGuestBookingPDF() {
       }
     }
       
+    function driverDepartureTimestamp(booking) {
+      if (!booking?.starts_at) return NaN;
+
+      const original = new Date(booking.starts_at).getTime();
+      if (!Number.isFinite(original)) return NaN;
+
+      const operational = booking.operational_time;
+      if (
+        !String(booking.booking_code || "").startsWith("VP-") ||
+        !/^\d{2}:\d{2}(:\d{2})?$/.test(operational || "")
+      ) {
+        return original;
+      }
+
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Atlantic/Canary",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(new Date(original));
+
+      const hour = Number(
+        parts.find(p => p.type === "hour")?.value
+      );
+      const minute = Number(
+        parts.find(p => p.type === "minute")?.value
+      );
+
+      const [newHour, newMinute] =
+        operational.split(":").map(Number);
+
+      const difference =
+        (newHour * 60 + newMinute) -
+        (hour * 60 + minute);
+
+      return original + difference * 60000;
+    }
+
     function driverCheckInAllowed(booking) {
-      if (!booking || !booking.starts_at) return false;
-    
-      const departure = new Date(booking.starts_at).getTime();
-    
+      const departure = driverDepartureTimestamp(booking);
+
       if (!Number.isFinite(departure)) return false;
-    
+
       return Date.now() >= departure - 30 * 60 * 1000;
     }
     
@@ -11505,8 +11639,10 @@ async function downloadGuestBookingPDF() {
       const grouped = new Map();
 
       bookings.forEach(b => {
-        const departure = b.starts_at
-          ? new Date(b.starts_at).getTime()
+        const effectiveDeparture = driverDepartureTimestamp(b);
+
+        const departure = Number.isFinite(effectiveDeparture)
+          ? effectiveDeparture
           : 0;
 
         const tour = String(
@@ -11633,16 +11769,18 @@ async function downloadGuestBookingPDF() {
                 ? "GUEST"
                 : source.toUpperCase() || "SOURCE UNAVAILABLE";
     
-          const dateText = b.starts_at
-            ? new Intl.DateTimeFormat("en-GB", {
-                timeZone: "Atlantic/Canary",
-                day: "2-digit",
-                month: "2-digit",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit"
-              }).format(new Date(b.starts_at))
-            : "Not specified";
+                const effectiveDeparture = driverDepartureTimestamp(b);
+
+                const dateText = Number.isFinite(effectiveDeparture)
+                  ? new Intl.DateTimeFormat("en-GB", {
+                      timeZone: "Atlantic/Canary",
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit"
+                    }).format(new Date(effectiveDeparture))
+                  : "Not specified";
     
           const pickup = driverEscape(
             b.pickup_location || "Not specified"
