@@ -1994,7 +1994,9 @@
 
             await nomadConfirmAction(
               "PRIVATE AUTHORIZED",
-              "Private Partner authorization created."
+              isGuest
+                ? "Private Guest authorization created."
+                : "Private Partner authorization created."
             );
 
           } catch (error) {
