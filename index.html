@@ -1804,15 +1804,6 @@
             partner => partner.active === true
           );
 
-          if (!activePartners.length) {
-            iframe.contentWindow.postMessage({
-              type: "NEF_V4_PRIVATE_AUTHORIZE_RESULT",
-              success: false,
-              message: "No active business partners available."
-            }, "*");
-            return;
-          }
-
           const dialog = document.getElementById(
             "nomad-confirm-dialog"
           );
@@ -1841,12 +1832,17 @@
             "width:100%;padding:12px;margin-top:12px;" +
             "border:1px solid #d9e0e3;border-radius:8px;";
 
-          activePartners.forEach(partner => {
-            const option = document.createElement("option");
-            option.value = partner.id;
-            option.textContent = partner.partner_name;
-            partnerSelect.appendChild(option);
-          });
+            const guestOption = document.createElement("option");
+            guestOption.value = "guest";
+            guestOption.textContent = "GUEST";
+            partnerSelect.appendChild(guestOption);
+
+            activePartners.forEach(partner => {
+              const option = document.createElement("option");
+              option.value = partner.id;
+              option.textContent = partner.partner_name;
+              partnerSelect.appendChild(option);
+            });
 
           const durationSelect = document.createElement("select");
           durationSelect.style.cssText = partnerSelect.style.cssText;
@@ -1906,7 +1902,8 @@
             };
 
             if (
-              !activePartners.some(p => p.id === partnerId) ||
+             (partnerId !== "guest" &&
+              !activePartners.some(p => p.id === partnerId)) ||
               ![4, 8].includes(durationHours) ||
               !/^\d{2}:\d{2}$/.test(departureTime) ||
               departureTime < limits[slotName][0] ||
@@ -1970,12 +1967,16 @@
               throw new Error("Admin access denied");
             }
 
+            const isGuest = partnerId === "guest";
+
             const { data, error } = await supabaseClient.rpc(
-              "admin_authorize_private_partner",
+              isGuest
+                ? "admin_authorize_private_guest"
+                : "admin_authorize_private_partner",
               {
                 p_vehicle_id:
                   "1cf3b533-271c-42a2-8569-2ab12c0e2e20",
-                p_partner_id: partnerId,
+                ...(isGuest ? {} : { p_partner_id: partnerId }),
                 p_starts_at: startsAt,
                 p_duration_hours: durationHours
               }
