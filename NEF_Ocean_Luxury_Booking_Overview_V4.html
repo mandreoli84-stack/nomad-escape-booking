@@ -135,6 +135,16 @@
   color: #167f98;
 }
 
+.week-grid .state.private-authorized {
+  background: #fff1e6;
+  color: #ad6836;
+}
+
+.week-grid .state.private-confirmed {
+  background: #e5f7ee;
+  color: #16835d;
+}
+
 .week-grid .slot-actions .mini-lock.manual-close {
   background: #fff2e9;
   border-color: #f0d4b9;
@@ -670,9 +680,13 @@ body {
                privateAuthorization.status !== 'authorized') ||
               k < todayKey ? 'disabled' : ''}>◷</button>
         ` : ''}
-        <span class="state ${slotLock.private_authorization_id ? 'manual-on' : 'manual'}">
+        <span class="state ${
+          slotLock.private_authorization_id
+            ? (privateAuthorization?.booking_id ? 'private-confirmed' : 'private-authorized')
+            : 'manual'
+        }">
           ${slotLock.private_authorization_id
-            ? 'PRIVATE'
+            ? (privateAuthorization?.booking_id ? 'CONFIRMED' : 'AUTHORIZED')
             : 'MANUAL'}
         </span>
 
