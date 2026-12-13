@@ -7447,7 +7447,9 @@ async function checkBusinessPassword() {
     const values = {
       "private-review-tour": "Private Experience",
       "private-review-date":
-        document.getElementById("private-booking-date").textContent,
+        formatDateWithOrdinal(
+          document.getElementById("private-booking-date").textContent
+        ),
       "private-review-duration": `${durationHours} hours`,
       "private-review-time":
         document.getElementById("private-booking-time").textContent,
