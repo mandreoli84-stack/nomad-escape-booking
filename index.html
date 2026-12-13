@@ -911,7 +911,7 @@
       flex-direction: column;
       min-height: calc(100dvh - 135px);
     }
-    
+
   </style>
 </head>
 
@@ -4021,15 +4021,6 @@
              placeholder="Phone number">
     </div>
 
-    <label for="private-booking-email">Guest Email</label>
-    <input id="private-booking-email"
-           type="email"
-           maxlength="100"
-           autocomplete="section-private-partner email"
-           autocapitalize="none"
-           spellcheck="false"
-           placeholder="Guest email address">
-
     <label for="private-booking-pickup">
       Pickup Location From Corralejo
     </label>
@@ -4214,27 +4205,6 @@
         <div class="review-content">
           <div class="review-label">WhatsApp</div>
           <div id="private-review-phone"></div>
-        </div>
-        <span class="edit"
-              onclick="showScreen('screen-private-partner-details')">
-          Edit
-        </span>
-      </div>
-
-      <div class="review-row">
-        <div class="review-icon">
-          <svg viewBox="0 0 24 24" width="22" height="22"
-                fill="none" stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round">
-            <rect x="3" y="5" width="18" height="14" rx="2"/>
-            <path d="m3 7 9 6 9-6"/>
-          </svg>
-        </div>
-        <div class="review-content">
-          <div class="review-label">Guest Email</div>
-          <div id="private-review-email"></div>
         </div>
         <span class="edit"
               onclick="showScreen('screen-private-partner-details')">
@@ -7345,10 +7315,6 @@ async function checkBusinessPassword() {
       "private-booking-phone"
     ).value.replace(/\D/g, "");
 
-    const email = document.getElementById(
-      "private-booking-email"
-    ).value.trim();
-
     const pickup = document.getElementById(
       "private-booking-pickup"
     ).value.trim();
@@ -7364,8 +7330,6 @@ async function checkBusinessPassword() {
       phone.length >= 6 &&
       phone.length <= 15 &&
       prefix.length + phone.length - 1 <= 15 &&
-      email.length <= 100 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
       pickup.length >= 3 &&
       people >= 1 &&
       people <= 8;
@@ -7373,7 +7337,7 @@ async function checkBusinessPassword() {
     if (valid) {
       booking.guestName = name;
       booking.guestPhone = prefix + phone;
-      booking.guestEmail = email;
+      booking.guestEmail = "";
       booking.pickupLocation = pickup;
       booking.people = people;
     } else {
@@ -7396,7 +7360,6 @@ async function checkBusinessPassword() {
       "private-booking-name",
       "private-booking-prefix",
       "private-booking-phone",
-      "private-booking-email",
       "private-booking-pickup"
     ];
 
@@ -7464,7 +7427,6 @@ async function checkBusinessPassword() {
       "private-review-partner": booking.businessPartnerName || "",
       "private-review-name": booking.guestName,
       "private-review-phone": booking.guestPhone,
-      "private-review-email": booking.guestEmail,
       "private-review-pickup": booking.pickupLocation,
       "private-review-total":
         durationHours === 4 ? "€299" : "€449"
