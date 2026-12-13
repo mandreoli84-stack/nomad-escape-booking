@@ -905,6 +905,13 @@
       display: none;
     }
 
+    /* ACCESS — Admin in basso, Guest e Partner in alto */
+    #screen-access.active {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100dvh - 135px);
+    }
+    
   </style>
 </head>
 
@@ -940,7 +947,7 @@
       <div class="tour-arrow">›</div>
     </div>
   </div>
-  <div style="text-align:center; margin-top:35px;">
+  <div style="text-align:center; margin-top:auto; padding-top:40px;">
   <button
     onclick="openAdminPanel()"
     style="border:none; background:transparent;
