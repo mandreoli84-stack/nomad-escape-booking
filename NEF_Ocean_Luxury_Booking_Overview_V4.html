@@ -145,6 +145,20 @@
   color: #16835d;
 }
 
+/* Private label always visible beside authorization status */
+.week-grid .private-status-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.week-grid .state.private-label {
+  background: #dff4f7;
+  color: #167f98;
+}
+
 .week-grid .slot-actions .mini-lock.manual-close {
   background: #fff2e9;
   border-color: #f0d4b9;
@@ -680,15 +694,22 @@ body {
                privateAuthorization.status !== 'authorized') ||
               k < todayKey ? 'disabled' : ''}>◷</button>
         ` : ''}
-        <span class="state ${
-          slotLock.private_authorization_id
-            ? (privateAuthorization?.booking_id ? 'private-confirmed' : 'private-authorized')
-            : 'manual'
-        }">
-          ${slotLock.private_authorization_id
-            ? (privateAuthorization?.booking_id ? 'CONFIRMED' : 'AUTHORIZED')
-            : 'MANUAL'}
-        </span>
+        ${slotLock.private_authorization_id ? `
+          <div class="private-status-row">
+            <span class="state private-label">PRIVATE</span>
+            <span class="state ${
+              privateAuthorization?.booking_id
+                ? 'private-confirmed'
+                : 'private-authorized'
+            }">
+              ${privateAuthorization?.booking_id
+                ? 'CONFIRMED'
+                : 'AUTHORIZED'}
+            </span>
+          </div>
+        ` : `
+          <span class="state manual">MANUAL</span>
+        `}
 
         <div class="tour-name">
           ${slotLock.private_authorization_id
