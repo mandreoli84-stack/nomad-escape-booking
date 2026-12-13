@@ -2236,7 +2236,7 @@
 
           return;
         }
-        
+
         if (event.data?.type === "NEF_V4_SLOT_LOCK") {
           const activeScreen = document.getElementById(
             "screen-admin-booking-overview"
@@ -11469,11 +11469,30 @@ async function downloadGuestBookingPDF() {
           ])
         );
 
+        const { data: privateDurations, error: durationError } =
+          await supabaseClient.rpc(
+            "admin_driver_private_durations",
+            { p_date: date }
+          );
+
+        if (durationError) throw durationError;
+
+        const durationByBooking = new Map(
+          (privateDurations || []).map(item => [
+            item.booking_id,
+            Number(item.duration_hours)
+          ])
+        );
+
         driverBookings = data.map(item => ({
           ...item,
           operational_time:
             String(item.booking_code || "").startsWith("VP-")
               ? operationalByBooking.get(item.booking_id) || null
+              : null,
+          duration_hours:
+            String(item.booking_code || "").startsWith("VP-")
+              ? durationByBooking.get(item.booking_id) || null
               : null
         }));
 
@@ -11645,9 +11664,12 @@ async function downloadGuestBookingPDF() {
           ? effectiveDeparture
           : 0;
 
-        const tour = String(
-          b.tour_name || b.service_type || "Tour"
-        );
+          const tour = String(
+            String(b.booking_code || "").startsWith("VP-") &&
+            [4, 8].includes(Number(b.duration_hours))
+              ? `PRIVATE H${b.duration_hours}`
+              : b.tour_name || b.service_type || "Tour"
+          );
 
         const key = `${departure}|${tour}`;
 
@@ -11854,7 +11876,10 @@ async function downloadGuestBookingPDF() {
                 ${!checkedIn ? `
                   <div>📅 ${driverEscape(dateText)}</div>
                   <div>🚐 ${driverEscape(
-                    b.tour_name || b.service_type || "Tour"
+                    String(b.booking_code || "").startsWith("VP-") &&
+                    [4, 8].includes(Number(b.duration_hours))
+                      ? `PRIVATE H${b.duration_hours}`
+                      : b.tour_name || b.service_type || "Tour"
                   )}</div>
                 ` : ""}
               </div>
