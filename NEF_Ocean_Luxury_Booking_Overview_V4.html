@@ -479,6 +479,7 @@ body {
   let slotDetails = [];
   let manualLocks = [];
   let privateAuthorizations = [];
+  let privateOperationalTimes = [];
   let loaded = false;
   let requestRunning = false;
   let lastUpdate = null;
@@ -665,8 +666,8 @@ body {
             aria-label="Change private departure time"
             title="Change departure time"
             ${!privateAuthorization ||
-              privateAuthorization.booking_id ||
-              privateAuthorization.status !== 'authorized' ||
+              (!privateAuthorization.booking_id &&
+               privateAuthorization.status !== 'authorized') ||
               k < todayKey ? 'disabled' : ''}>◷</button>
         ` : ''}
         <span class="state ${slotLock.private_authorization_id ? 'manual-on' : 'manual'}">
@@ -685,9 +686,14 @@ body {
         <div class="seat-count">
           ${privateAuthorization
             ? `PRIVATE H${privateAuthorization.duration_hours} · ${
-                canaryParts(privateAuthorization.starts_at).hour
-              }:${
-                canaryParts(privateAuthorization.starts_at).minute
+                privateAuthorization.booking_id
+                  ? (
+                      privateOperationalTimes.find(item =>
+                        item.booking_id === privateAuthorization.booking_id
+                      )?.operational_time?.slice(0, 5) ||
+                      `${canaryParts(privateAuthorization.starts_at).hour}:${canaryParts(privateAuthorization.starts_at).minute}`
+                    )
+                  : `${canaryParts(privateAuthorization.starts_at).hour}:${canaryParts(privateAuthorization.starts_at).minute}`
               }`
             : '—'}
         </div>
@@ -1047,19 +1053,40 @@ body {
     $('timeSave').disabled = true;
     $('timeStatus').textContent = 'Saving departure time...';
 
-    window.parent.postMessage({
-      type: 'NEF_V4_PRIVATE_CHANGE_TIME',
-      authorizationId: timeSelection.authorizationId,
-      newTime: value
-    }, '*');
+    if (timeSelection.bookingId) {
+      window.parent.postMessage({
+        type: 'NEF_V4_PRIVATE_OPERATIONAL_TIME',
+        bookingId: timeSelection.bookingId,
+        newTime: value
+      }, '*');
+    } else {
+      window.parent.postMessage({
+        type: 'NEF_V4_PRIVATE_CHANGE_TIME',
+        authorizationId: timeSelection.authorizationId,
+        newTime: value
+      }, '*');
+    }
   });
 
   window.addEventListener('message', event => {
     if (event.source !== window.parent) return;
-    if (event.data?.type !== 'NEF_V4_PRIVATE_CHANGE_TIME_RESULT') return;
+
+    const type = event.data?.type;
+
+    if (
+      type !== 'NEF_V4_PRIVATE_CHANGE_TIME_RESULT' &&
+      type !== 'NEF_V4_PRIVATE_OPERATIONAL_TIME_RESULT'
+    ) return;
+
     if (!timePending || !timeSelection) return;
 
-    if (event.data.authorizationId !== timeSelection.authorizationId) return;
+    if (timeSelection.bookingId) {
+      if (type !== 'NEF_V4_PRIVATE_OPERATIONAL_TIME_RESULT') return;
+      if (event.data.bookingId !== timeSelection.bookingId) return;
+    } else {
+      if (type !== 'NEF_V4_PRIVATE_CHANGE_TIME_RESULT') return;
+      if (event.data.authorizationId !== timeSelection.authorizationId) return;
+    }
 
     timePending = false;
 
@@ -1182,18 +1209,33 @@ body {
         item.authorization_id === authorizationId
       );
 
-      if (!auth || !auth.starts_at || auth.booking_id ||
-          auth.status !== 'authorized') return;
+      if (!auth || !auth.starts_at) return;
+
+      const isConfirmedPrivate = Boolean(auth.booking_id);
+
+      if (!isConfirmedPrivate && auth.status !== 'authorized') return;
 
       const p = canaryParts(auth.starts_at);
+      const originalTime = `${p.hour}:${p.minute}`;
+
+      const override = isConfirmedPrivate
+        ? privateOperationalTimes.find(item =>
+            item.booking_id === auth.booking_id
+          )
+        : null;
+
+      const currentTime = override?.operational_time
+        ? String(override.operational_time).slice(0, 5)
+        : originalTime;
 
       timeSelection = {
         authorizationId,
-        originalTime: `${p.hour}:${p.minute}`
+        bookingId: isConfirmedPrivate ? auth.booking_id : null,
+        originalTime: currentTime
       };
 
-      $('timeCurrent').textContent = timeSelection.originalTime;
-      $('timeNew').value = timeSelection.originalTime;
+      $('timeCurrent').textContent = currentTime;
+      $('timeNew').value = currentTime;
       $('timeStatus').textContent = '';
       $('timeSave').disabled = false;
       $('timeDialog').showModal();
@@ -1535,8 +1577,13 @@ const dayButton = event.target.closest('[data-day-lock]');
         : [];
       
       privateAuthorizations =
-        Array.isArray(event.data.privateAuthorizations)
-          ? event.data.privateAuthorizations
+      Array.isArray(event.data.privateAuthorizations)
+        ? event.data.privateAuthorizations
+        : [];
+
+      privateOperationalTimes =
+        Array.isArray(event.data.privateOperationalTimes)
+          ? event.data.privateOperationalTimes
           : [];
       loaded = true;
       loadError = false;
