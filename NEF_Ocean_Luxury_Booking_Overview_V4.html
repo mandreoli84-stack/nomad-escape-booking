@@ -1286,8 +1286,31 @@ body {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
       if (!slots.includes(slotName)) return;
 
-      infoSelection = { slotDate, slotName };
-      infoPending = false;
+      const lock = manualLocks.find(item =>
+        item.slot_date === slotDate &&
+        item.slot_name === slotName
+      );
+
+      const authorization = privateAuthorizations.find(item =>
+        item.authorization_id === lock?.private_authorization_id
+      );
+
+      const sharedH8 = authorization?.duration_hours === 8 &&
+        manualLocks.some(item =>
+          item.slot_date === slotDate &&
+          item.slot_name === 'morning' &&
+          item.private_authorization_id === lock?.private_authorization_id
+        ) &&
+        manualLocks.some(item =>
+          item.slot_date === slotDate &&
+          item.slot_name === 'arvo' &&
+          item.private_authorization_id === lock?.private_authorization_id
+        );
+
+      infoSelection = {
+        slotDate,
+        slotName: sharedH8 ? 'morning' : slotName
+      };
       infoLoaded = false;
 
       $('infoDate').textContent = slotDate;
