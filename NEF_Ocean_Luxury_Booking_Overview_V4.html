@@ -698,13 +698,23 @@ body {
           <div class="private-status-row">
             <span class="state private-label">PRIVATE</span>
             <span class="state ${
-              privateAuthorization?.booking_id
-                ? 'private-confirmed'
-                : 'private-authorized'
+              !privateAuthorization?.booking_id
+                ? 'private-authorized'
+                : privateAuthorization.partner_name === 'GUEST' &&
+                  privateAuthorization.guest_booking_status !== 'confirmed'
+                  ? 'private-authorized'
+                  : 'private-confirmed'
             }">
-              ${privateAuthorization?.booking_id
-                ? 'CONFIRMED'
-                : 'AUTHORIZED'}
+              ${
+                !privateAuthorization?.booking_id
+                  ? 'AUTHORIZED'
+                  : privateAuthorization.partner_name !== 'GUEST'
+                    ? 'CONFIRMED'
+                    : privateAuthorization.guest_booking_status === 'confirmed' &&
+                      privateAuthorization.guest_payment_status === 'paid_getnet'
+                      ? 'CONFIRMED'
+                      : 'PENDING PAYMENT'
+              }
             </span>
           </div>
         ` : `
