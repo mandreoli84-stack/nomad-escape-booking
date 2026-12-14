@@ -491,7 +491,7 @@ body {
 
     <div class="field">
       <label for="movePrivateDestination">
-        New date · Manually locked only
+        New date and time slot · Manually locked only
       </label>
       <select id="movePrivateDestination">
         <option value="">Select a destination</option>
@@ -589,50 +589,55 @@ body {
   }
 
   function getPrivateMoveDestinations(selection) {
-    if (!selection || !selection.startsAt) return [];
+  if (!selection || !selection.startsAt) return [];
 
-    const source = canaryParts(selection.startsAt);
-    const sourceDate = `${source.year}-${source.month}-${source.day}`;
+  const duration = Number(selection.durationHours);
+  if (![4, 8].includes(duration)) return [];
 
-    const sourceLocks = manualLocks.filter(lock =>
-      lock.private_authorization_id === selection.authorizationId
-    );
+  const sourceLocks = manualLocks.filter(lock =>
+    lock.private_authorization_id === selection.authorizationId
+  );
+  if (!sourceLocks.length) return [];
 
-    if (!sourceLocks.length) return [];
+  const sourceKeys = new Set(
+    sourceLocks.map(lock => `${lock.slot_date}|${lock.slot_name}`)
+  );
 
-    const sourceDay = dateFromKey(sourceDate);
+  const freeLocks = manualLocks.filter(lock =>
+    lock.private_authorization_id == null &&
+    lock.slot_date >= canaryToday()
+  );
 
-    const candidates = [...new Set(
-      manualLocks
-        .filter(lock =>
-          lock.private_authorization_id == null &&
-          lock.slot_date >= canaryToday()
-        )
-        .map(lock => lock.slot_date)
-    )].sort();
+  const freeKeys = new Set(
+    freeLocks.map(lock => `${lock.slot_date}|${lock.slot_name}`)
+  );
 
-    return candidates.filter(destinationDate => {
-      if (destinationDate === sourceDate) return false;
+  const candidates = [];
 
-      const destinationDay = dateFromKey(destinationDate);
-      const dayDifference = Math.round(
-        (destinationDay - sourceDay) / 86400000
-      );
+  for (const lock of freeLocks) {
+    const date = lock.slot_date;
+    const slot = lock.slot_name;
 
-      return sourceLocks.every(sourceLock => {
-        const requiredDate = addDays(
-          sourceLock.slot_date,
-          dayDifference
-        );
+    if (!slots.includes(slot)) continue;
+    if (duration === 8 && slot === 'night') continue;
 
-        return manualLocks.some(lock =>
-          lock.slot_date === requiredDate &&
-          lock.slot_name === sourceLock.slot_name &&
-          lock.private_authorization_id == null
-        );
-      });
-    });
+    const requiredSlots = duration === 8
+      ? [slot, slots[slots.indexOf(slot) + 1]]
+      : [slot];
+
+    if (!requiredSlots.every(requiredSlot =>
+      freeKeys.has(`${date}|${requiredSlot}`)
+    )) continue;
+
+    if (requiredSlots.every(requiredSlot =>
+      sourceKeys.has(`${date}|${requiredSlot}`)
+    )) continue;
+
+    candidates.push(`${date}|${slot}`);
   }
+
+  return [...new Set(candidates)].sort();
+}
 
   function slotHasReservations(k, slot) {
     const departures = getTrips(k, slot);
@@ -1463,27 +1468,30 @@ body {
     if (movePrivatePending || !movePrivateSelection ||
         !loaded || loadError) return;
 
-    const destination = $('movePrivateDestination').value;
+        const destination = $('movePrivateDestination').value;
 
-    if (!destination ||
-        !getPrivateMoveDestinations(movePrivateSelection)
-          .includes(destination)) {
-      $('movePrivateStatus').textContent =
-        'Invalid destination. Select a manually locked date.';
-      $('movePrivateSave').disabled = true;
-      return;
-    }
+        if (!destination ||
+            !getPrivateMoveDestinations(movePrivateSelection)
+              .includes(destination)) {
+          $('movePrivateStatus').textContent =
+            'Invalid destination. Select a manually locked slot.';
+          $('movePrivateSave').disabled = true;
+          return;
+        }
 
-    movePrivatePending = true;
-    $('movePrivateSave').disabled = true;
-    $('movePrivateDestination').disabled = true;
-    $('movePrivateStatus').textContent = 'Moving booking...';
+        const [newDate, newSlot] = destination.split('|');
 
-    window.parent.postMessage({
-      type: 'NEF_V4_PRIVATE_MOVE_BOOKING',
-      authorization_id: movePrivateSelection.authorizationId,
-      new_date: destination
-    }, '*');
+        movePrivatePending = true;
+        $('movePrivateSave').disabled = true;
+        $('movePrivateDestination').disabled = true;
+        $('movePrivateStatus').textContent = 'Moving booking...';
+
+        window.parent.postMessage({
+          type: 'NEF_V4_PRIVATE_MOVE_BOOKING',
+          authorization_id: movePrivateSelection.authorizationId,
+          new_date: newDate,
+          new_slot: newSlot
+        }, '*');
   });
 
   $('weekGrid').addEventListener('click', event => {
@@ -1520,16 +1528,22 @@ body {
 
       $('movePrivateDestination').innerHTML =
         '<option value="">Select a destination</option>' +
-        destinations.map(date => `
-          <option value="${date}">
-            ${readable(date, {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric'
-            })}
-          </option>
-        `).join('');
+        destinations.map(destination => {
+          const [date, slot] = destination.split('|');
+          const slotLabel = slot === 'morning' ? 'Morning'
+            : slot === 'arvo' ? 'Arvo' : 'Night';
+
+          return `
+            <option value="${destination}">
+              ${readable(date, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+              })} · ${slotLabel}
+            </option>
+          `;
+        }).join('');
 
       $('movePrivateStatus').textContent =
         destinations.length
