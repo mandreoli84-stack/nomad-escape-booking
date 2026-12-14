@@ -2317,16 +2317,16 @@
                 "will be permanently removed.\n\n" +
                 "No Santander payment check is required.\n\n" +
                 "Do you confirm?"
-              : isGuestPrivateUnlock
-                ? "WARNING: PERMANENT DELETION\n\n" +
-                  "I confirm that I have checked Santander and that " +
-                  "NO payment link has been issued and NO payment " +
-                  "has been received.\n\n" +
-                  "The Private Guest booking, authorization, vehicle " +
-                  "locks and exclusive customer data will be permanently " +
-                  "deleted if all database safety checks pass.\n\n" +
-                  "THIS ACTION CANNOT BE UNDONE.\n\n" +
-                  "Do you confirm?"
+                : isGuestPrivateUnlock
+              ? "WARNING: PERMANENT DELETION\n\n" +
+                "The Private Guest booking, authorization, vehicle " +
+                "locks and exclusive customer data will be permanently " +
+                "deleted if all database safety checks pass.\n\n" +
+                "Make sure any Santander payment link has been " +
+                "disabled externally before continuing.\n\n" +
+                "Financial records requiring retention remain protected.\n\n" +
+                "THIS ACTION CANNOT BE UNDONE.\n\n" +
+                "Do you confirm?"
                 : isPrivateUnlock
                   ? "WARNING: PERMANENT DELETION\n\n" +
                     "If this Private has already been booked, the VP booking, " +
