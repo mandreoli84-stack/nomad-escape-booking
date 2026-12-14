@@ -446,6 +446,48 @@ body {
   </div>
 </dialog>
 
+<dialog id="movePrivateDialog" class="info-dialog">
+  <div class="info-dialog-head">
+    <h3>↗ MOVE BOOKING · PRIVATE GUEST</h3>
+    <button type="button" id="movePrivateClose"
+      aria-label="Close">×</button>
+  </div>
+
+  <div class="info-dialog-body">
+    <p>
+      Current departure:
+      <strong id="movePrivateCurrent"></strong>
+    </p>
+
+    <div class="field">
+      <label for="movePrivateDestination">
+        New date · Manually locked only
+      </label>
+      <select id="movePrivateDestination">
+        <option value="">Select a destination</option>
+      </select>
+    </div>
+
+    <p class="info-help">
+      The original Canary Islands departure time and
+      Private H4/H8 duration will remain unchanged.
+      Only compatible manually locked slots can be selected.
+    </p>
+
+    <p id="movePrivateStatus"
+      class="info-help" role="status"></p>
+
+    <div class="info-dialog-actions">
+      <button id="movePrivateCancel"
+        type="button">CANCEL</button>
+      <button id="movePrivateSave"
+        type="button" disabled>
+        MOVE BOOKING
+      </button>
+    </div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (() => {
@@ -514,6 +556,52 @@ body {
     return getTrips(k, slot).find(trip =>
       trip.availability_override === 'open'
     ) || null;
+  }
+
+  function getPrivateMoveDestinations(selection) {
+    if (!selection || !selection.startsAt) return [];
+
+    const source = canaryParts(selection.startsAt);
+    const sourceDate = `${source.year}-${source.month}-${source.day}`;
+
+    const sourceLocks = manualLocks.filter(lock =>
+      lock.private_authorization_id === selection.authorizationId
+    );
+
+    if (!sourceLocks.length) return [];
+
+    const sourceDay = dateFromKey(sourceDate);
+
+    const candidates = [...new Set(
+      manualLocks
+        .filter(lock =>
+          lock.private_authorization_id == null &&
+          lock.slot_date >= canaryToday()
+        )
+        .map(lock => lock.slot_date)
+    )].sort();
+
+    return candidates.filter(destinationDate => {
+      if (destinationDate === sourceDate) return false;
+
+      const destinationDay = dateFromKey(destinationDate);
+      const dayDifference = Math.round(
+        (destinationDay - sourceDay) / 86400000
+      );
+
+      return sourceLocks.every(sourceLock => {
+        const requiredDate = addDays(
+          sourceLock.slot_date,
+          dayDifference
+        );
+
+        return manualLocks.some(lock =>
+          lock.slot_date === requiredDate &&
+          lock.slot_name === sourceLock.slot_name &&
+          lock.private_authorization_id == null
+        );
+      });
+    });
   }
 
   function slotHasReservations(k, slot) {
@@ -744,6 +832,18 @@ body {
         </div>
 
         <div class="slot-actions">
+          ${privateAuthorization?.partner_name === 'GUEST' &&
+            privateAuthorization?.booking_id &&
+            ['pending', 'confirmed'].includes(
+              privateAuthorization.guest_booking_status
+            ) &&
+            k >= todayKey ? `
+            <button class="mini-lock"
+              data-private-move="${escapeHtml(privateAuthorization.authorization_id)}"
+              title="Move Private Guest booking">
+              MOVE BOOKING
+            </button>
+          ` : ''}
           <button class="mini-lock locked"
              data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
              data-slot-date="${k}"
@@ -1059,8 +1159,16 @@ body {
 
     requestRunning = true;
 
-    const from = addDays(weekStart, -1) + 'T00:00:00Z';
-    const to = addDays(weekStart, 8) + 'T00:00:00Z';
+    const fromDate = weekStart < canaryToday()
+      ? weekStart
+      : canaryToday();
+
+    const calendarEnd = addDays(weekStart, 8);
+    const moveEnd = addDays(canaryToday(), 22);
+
+    const from = addDays(fromDate, -1) + 'T00:00:00Z';
+    const to = (calendarEnd > moveEnd ? calendarEnd : moveEnd)
+      + 'T00:00:00Z';
 
     window.parent.postMessage({
       type: 'NEF_V4_REQUEST_DATA',
@@ -1242,7 +1350,139 @@ body {
     }
   });
 
+  let movePrivateSelection = null;
+  let movePrivatePending = false;
+
+  $('movePrivateClose').addEventListener('click', () => {
+    if (!movePrivatePending) $('movePrivateDialog').close();
+  });
+
+  $('movePrivateCancel').addEventListener('click', () => {
+    if (!movePrivatePending) $('movePrivateDialog').close();
+  });
+
+  $('movePrivateDialog').addEventListener('close', () => {
+    if (!movePrivatePending) movePrivateSelection = null;
+  });
+
+  $('movePrivateDestination').addEventListener('change', () => {
+    const destination = $('movePrivateDestination').value;
+
+    const valid = Boolean(
+      movePrivateSelection &&
+      !movePrivatePending &&
+      destination &&
+      getPrivateMoveDestinations(movePrivateSelection)
+        .includes(destination)
+    );
+
+    $('movePrivateSave').disabled = !valid;
+
+    $('movePrivateStatus').textContent = valid
+      ? 'Destination selected. Ready to move booking.'
+      : 'Select a compatible manually locked destination.';
+  });
+
+  $('movePrivateSave').addEventListener('click', () => {
+    if (movePrivatePending || !movePrivateSelection ||
+        !loaded || loadError) return;
+
+    const destination = $('movePrivateDestination').value;
+
+    if (!destination ||
+        !getPrivateMoveDestinations(movePrivateSelection)
+          .includes(destination)) {
+      $('movePrivateStatus').textContent =
+        'Invalid destination. Select a manually locked date.';
+      $('movePrivateSave').disabled = true;
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Move this Private Guest booking to ' +
+      destination +
+      '?\n\nThe departure time, booking code, ' +
+      'passengers and payment status will remain unchanged.'
+    );
+
+    if (!confirmed) return;
+
+    movePrivatePending = true;
+    $('movePrivateSave').disabled = true;
+    $('movePrivateDestination').disabled = true;
+    $('movePrivateStatus').textContent = 'Moving booking...';
+
+    window.parent.postMessage({
+      type: 'NEF_V4_PRIVATE_MOVE_BOOKING',
+      authorization_id: movePrivateSelection.authorizationId,
+      new_date: destination
+    }, '*');
+  });
+
   $('weekGrid').addEventListener('click', event => {
+
+    const moveButton = event.target.closest('[data-private-move]');
+
+    if (moveButton) {
+      if (!loaded || loadError) return;
+
+      const authorizationId = moveButton.dataset.privateMove;
+
+      const auth = privateAuthorizations.find(item =>
+        item.authorization_id === authorizationId
+      );
+
+      if (!auth ||
+          auth.partner_name !== 'GUEST' ||
+          !auth.booking_id ||
+          !['pending', 'confirmed'].includes(auth.guest_booking_status) ||
+          !auth.starts_at ||
+          ![4, 8].includes(Number(auth.duration_hours))) {
+        return;
+      }
+
+      const p = canaryParts(auth.starts_at);
+
+      $('movePrivateCurrent').textContent =
+        `${p.day}/${p.month}/${p.year} · ${p.hour}:${p.minute}` +
+        ` · PRIVATE H${auth.duration_hours}`;
+
+        const destinations = getPrivateMoveDestinations({
+        authorizationId,
+        startsAt: auth.starts_at,
+        durationHours: Number(auth.duration_hours)
+      });
+
+      $('movePrivateDestination').innerHTML =
+        '<option value="">Select a destination</option>' +
+        destinations.map(date => `
+          <option value="${date}">
+            ${readable(date, {
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric'
+            })}
+          </option>
+        `).join('');
+
+      $('movePrivateStatus').textContent =
+        destinations.length
+          ? 'Select a manually locked destination.'
+          : 'No compatible manually locked destinations available.';
+
+      $('movePrivateSave').disabled = true;
+
+      movePrivateSelection = {
+        authorizationId,
+        bookingId: auth.booking_id,
+        startsAt: auth.starts_at,
+        durationHours: Number(auth.duration_hours)
+      };
+
+      $('movePrivateDialog').showModal();
+      return;
+    }
 
     const clockButton = event.target.closest('[data-private-clock]');
 
@@ -1646,6 +1886,37 @@ const dayButton = event.target.closest('[data-day-lock]');
     requestData();
   });
 
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    if (event.data?.type !==
+        'NEF_V4_PRIVATE_MOVE_BOOKING_RESULT') return;
+    if (!movePrivatePending || !movePrivateSelection) return;
+
+    if (event.data.authorization_id !==
+        movePrivateSelection.authorizationId) return;
+
+    movePrivatePending = false;
+    $('movePrivateDestination').disabled = false;
+
+    if (!event.data.success) {
+      $('movePrivateStatus').textContent =
+        'MOVE FAILED: ' +
+        String(event.data.message || 'Please try again.');
+
+      $('movePrivateSave').disabled = false;
+      return;
+    }
+
+    $('movePrivateStatus').textContent =
+      'Booking moved successfully.';
+
+    $('movePrivateDialog').close();
+    movePrivateSelection = null;
+
+    requestRunning = false;
+    requestData();
+  });
+  
   window.addEventListener('message', event => {
     if (event.source !== window.parent) return;
 
