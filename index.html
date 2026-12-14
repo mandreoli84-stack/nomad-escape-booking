@@ -2285,11 +2285,21 @@
             isPrivateUnlock &&
             event.data.privateType === "guest";
 
-          if (isGuestPrivateUnlock && event.data.privateBooked) {
+          const missingPrivateAuthorization =
+            isPrivateUnlock &&
+            (!event.data.authorizationId ||
+             !["guest", "partner"].includes(event.data.privateType));
+
+          if (
+            missingPrivateAuthorization ||
+            (isGuestPrivateUnlock && event.data.privateBooked)
+          ) {
             iframe.contentWindow.postMessage({
               type: "NEF_V4_SLOT_LOCK_RESULT",
               success: false,
-              message: "Private Guest cancellation is temporarily disabled until Santander payment verification is available."
+              message: missingPrivateAuthorization
+                ? "Private authorization data unavailable. Refresh the calendar and try again."
+                : "Private Guest cancellation is temporarily disabled until Santander payment verification is available."
             }, "*");
             return;
           }
