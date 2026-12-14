@@ -2553,6 +2553,7 @@
 
           const authorizationId = event.data.authorization_id;
           const newDate = event.data.new_date;
+          const newSlot = event.data.new_slot;
 
           const sendMoveResult = result => {
             iframe.contentWindow.postMessage({
@@ -2583,9 +2584,13 @@
               new Date(newDate + "T12:00:00Z")
                 .toISOString().slice(0, 10) === newDate;
 
-            if (!validId || !validDate) {
-              throw new Error("Invalid MOVE BOOKING request");
-            }
+                if (
+                  !validId ||
+                  !validDate ||
+                  !["morning", "arvo", "night"].includes(newSlot)
+                ) {
+                  throw new Error("Invalid MOVE BOOKING request");
+                }
 
             const { data: authData, error: authError } =
               await supabaseClient.auth.getUser();
@@ -2605,7 +2610,8 @@
               "admin_move_private_guest_booking",
               {
                 p_authorization_id: authorizationId,
-                p_new_date: newDate
+                p_new_date: newDate,
+                p_new_slot: newSlot
               }
             );
 
