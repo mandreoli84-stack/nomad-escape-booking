@@ -2291,52 +2291,55 @@
             (!event.data.authorizationId ||
              !["guest", "partner"].includes(event.data.privateType));
 
-          if (
-            missingPrivateAuthorization ||
-            (isGuestPrivateUnlock && !event.data.privateBooked)
-          ) {
+             if (missingPrivateAuthorization) {
             iframe.contentWindow.postMessage({
               type: "NEF_V4_SLOT_LOCK_RESULT",
               success: false,
-              message: missingPrivateAuthorization
-                ? "Private authorization data unavailable. Refresh the calendar and try again."
-                : "Private Guest authorization without a booking cannot be cancelled using this function."
+              message: "Private authorization data unavailable. Refresh the calendar and try again."
             }, "*");
             return;
           }
 
           const approved = await nomadConfirmAction(
-            isGuestPrivateUnlock
-              ? "CONFIRM PRIVATE GUEST CANCELLATION"
-              : isPrivateUnlock
-                ? "CONFIRM PRIVATE CANCELLATION"
-                : action === "lock"
-                  ? "CONFIRM LOCK"
-                  : "CONFIRM UNLOCK",
+            isGuestPrivateUnlock && !event.data.privateBooked
+              ? "CONFIRM PRIVATE GUEST UNLOCK"
+              : isGuestPrivateUnlock
+                ? "CONFIRM PRIVATE GUEST CANCELLATION"
+                : isPrivateUnlock
+                  ? "CONFIRM PRIVATE CANCELLATION"
+                  : action === "lock"
+                    ? "CONFIRM LOCK"
+                    : "CONFIRM UNLOCK",
             `${slotDate}\n${slotLabel}\nMain van\n\n` +
-            (isGuestPrivateUnlock
-              ? "WARNING: PERMANENT DELETION\n\n" +
-                "I confirm that I have checked Santander and that " +
-                "NO payment link has been issued and NO payment " +
-                "has been received.\n\n" +
-                "The Private Guest booking, authorization, vehicle " +
-                "locks and exclusive customer data will be permanently " +
-                "deleted if all database safety checks pass.\n\n" +
-                "THIS ACTION CANNOT BE UNDONE.\n\n" +
+            (isGuestPrivateUnlock && !event.data.privateBooked
+              ? "This Private Guest is AUTHORIZED but has no booking.\n\n" +
+                "The authorization and its reserved vehicle slots " +
+                "will be permanently removed.\n\n" +
+                "No Santander payment check is required.\n\n" +
                 "Do you confirm?"
-              : isPrivateUnlock
+              : isGuestPrivateUnlock
                 ? "WARNING: PERMANENT DELETION\n\n" +
-                  "If this Private has already been booked, the VP booking, " +
-                  "its authorization and associated customer data will be " +
-                  "permanently deleted from the database, provided there " +
-                  "are no protected payment records.\n\n" +
-                  "If it has not been booked, only the authorization " +
-                  "and its reserved slots will be removed.\n\n" +
+                  "I confirm that I have checked Santander and that " +
+                  "NO payment link has been issued and NO payment " +
+                  "has been received.\n\n" +
+                  "The Private Guest booking, authorization, vehicle " +
+                  "locks and exclusive customer data will be permanently " +
+                  "deleted if all database safety checks pass.\n\n" +
                   "THIS ACTION CANNOT BE UNDONE.\n\n" +
-                  "Do you want to continue?"
-                : action === "lock"
-                  ? "Block new bookings for this time slot?"
-                  : "Remove the manual block from this time slot?")
+                  "Do you confirm?"
+                : isPrivateUnlock
+                  ? "WARNING: PERMANENT DELETION\n\n" +
+                    "If this Private has already been booked, the VP booking, " +
+                    "its authorization and associated customer data will be " +
+                    "permanently deleted from the database, provided there " +
+                    "are no protected payment records.\n\n" +
+                    "If it has not been booked, only the authorization " +
+                    "and its reserved slots will be removed.\n\n" +
+                    "THIS ACTION CANNOT BE UNDONE.\n\n" +
+                    "Do you want to continue?"
+                  : action === "lock"
+                    ? "Block new bookings for this time slot?"
+                    : "Remove the manual block from this time slot?")
           );
 
           if (!approved) {
@@ -2364,12 +2367,12 @@
             }
 
             const { data, error } = await supabaseClient.rpc(
-              isGuestPrivateUnlock
+              isGuestPrivateUnlock && event.data.privateBooked
                 ? "admin_unlock_private_guest_booking"
                 : action === "lock"
                   ? "admin_lock_vehicle_slot"
                   : "admin_unlock_vehicle_slot",
-              isGuestPrivateUnlock
+              isGuestPrivateUnlock && event.data.privateBooked
                 ? {
                     p_authorization_id: event.data.authorizationId,
                     p_confirm_no_payments: true
@@ -2383,15 +2386,16 @@
 
             if (error) throw error;
 
-            const rpcResult = isGuestPrivateUnlock
+            const rpcResult = isGuestPrivateUnlock && event.data.privateBooked
               ? data
               : data?.result;
 
-            const expectedResults = isGuestPrivateUnlock
-              ? ["PRIVATE_GUEST_BOOKING_DELETED"]
-              : action === "lock"
-                ? ["LOCKED"]
-                : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
+            const expectedResults =
+              isGuestPrivateUnlock && event.data.privateBooked
+                ? ["PRIVATE_GUEST_BOOKING_DELETED"]
+                : action === "lock"
+                  ? ["LOCKED"]
+                  : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
 
             if (!expectedResults.includes(rpcResult)) {
               throw new Error(
