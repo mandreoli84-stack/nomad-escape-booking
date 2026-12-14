@@ -446,6 +446,34 @@ body {
   </div>
 </dialog>
 
+
+<dialog id="privateUnlockDialog" class="info-dialog">
+  <div class="info-dialog-head">
+    <h3>PRIVATE GUEST</h3>
+    <button type="button"
+      onclick="document.getElementById('privateUnlockDialog').close()">
+      ×
+    </button>
+  </div>
+
+  <div class="info-dialog-body">
+    <p>Select an action for this Private Guest.</p>
+
+    <div class="info-dialog-actions"
+      style="flex-direction:column">
+      <button id="privateUnlockMove" type="button">
+        MOVE BOOKING
+      </button>
+      <button id="privateUnlockRelease" type="button">
+        RELEASE VEHICLE
+      </button>
+      <button id="privateUnlockCancel" type="button">
+        CANCEL
+      </button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="movePrivateDialog" class="info-dialog">
   <div class="info-dialog-head">
     <h3>↗ MOVE BOOKING · PRIVATE GUEST</h3>
@@ -832,18 +860,23 @@ body {
         </div>
 
         <div class="slot-actions">
+          
           ${privateAuthorization?.partner_name === 'GUEST' &&
-            privateAuthorization?.booking_id &&
-            ['pending', 'confirmed'].includes(
-              privateAuthorization.guest_booking_status
+            (
+              !privateAuthorization.booking_id
+                ? privateAuthorization.status === 'authorized'
+                : ['pending', 'confirmed'].includes(
+                    privateAuthorization.guest_booking_status
+                  )
             ) &&
             k >= todayKey ? `
-            <button class="mini-lock"
-              data-private-move="${escapeHtml(privateAuthorization.authorization_id)}"
-              title="Move Private Guest booking">
+            <button type="button"
+              style="display:none"
+              data-private-move="${escapeHtml(privateAuthorization.authorization_id)}">
               MOVE BOOKING
             </button>
           ` : ''}
+
           <button class="mini-lock locked"
              data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
              data-slot-date="${k}"
@@ -1353,6 +1386,54 @@ body {
   let movePrivateSelection = null;
   let movePrivatePending = false;
 
+
+  let privateUnlockSelection = null;
+
+  $('privateUnlockCancel').addEventListener('click', () => {
+    $('privateUnlockDialog').close();
+    privateUnlockSelection = null;
+  });
+
+  $('privateUnlockMove').addEventListener('click', () => {
+    const selection = privateUnlockSelection;
+    if (!selection || movePrivatePending) return;
+
+    $('privateUnlockDialog').close();
+    privateUnlockSelection = null;
+
+    const moveButton = [...document.querySelectorAll(
+      '[data-private-move]'
+    )].find(button =>
+      button.dataset.privateMove === selection.authorizationId
+    );
+
+    if (moveButton) moveButton.click();
+  });
+
+  $('privateUnlockRelease').addEventListener('click', () => {
+    const selection = privateUnlockSelection;
+    if (!selection || slotLockRunning) return;
+
+    $('privateUnlockDialog').close();
+    privateUnlockSelection = null;
+
+    slotLockRunning = true;
+
+    const auth = privateAuthorizations.find(item =>
+      item.authorization_id === selection.authorizationId
+    );
+
+    window.parent.postMessage({
+      type: 'NEF_V4_SLOT_LOCK',
+      action: 'private-unlock',
+      slotDate: selection.slotDate,
+      slotName: selection.slotName,
+      authorizationId: selection.authorizationId,
+      privateType: 'guest',
+      privateBooked: Boolean(auth?.booking_id)
+    }, '*');
+  });
+
   $('movePrivateClose').addEventListener('click', () => {
     if (!movePrivatePending) $('movePrivateDialog').close();
   });
@@ -1432,14 +1513,21 @@ body {
         item.authorization_id === authorizationId
       );
 
+      
       if (!auth ||
           auth.partner_name !== 'GUEST' ||
-          !auth.booking_id ||
-          !['pending', 'confirmed'].includes(auth.guest_booking_status) ||
+          (
+            !auth.booking_id
+              ? auth.status !== 'authorized'
+              : !['pending', 'confirmed'].includes(
+                  auth.guest_booking_status
+                )
+          ) ||
           !auth.starts_at ||
           ![4, 8].includes(Number(auth.duration_hours))) {
         return;
       }
+
 
       const p = canaryParts(auth.starts_at);
 
@@ -1726,7 +1814,31 @@ const dayButton = event.target.closest('[data-day-lock]');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
     if (slotDate < canaryToday()) return;
 
+    
+    if (action === 'private-unlock') {
+      const selectedLock = manualLocks.find(item =>
+        item.slot_date === slotDate &&
+        item.slot_name === slotName
+      );
+
+      const auth = privateAuthorizations.find(item =>
+        item.authorization_id ===
+          selectedLock?.private_authorization_id
+      );
+
+      if (auth?.partner_name === 'GUEST') {
+        privateUnlockSelection = {
+          authorizationId: auth.authorization_id,
+          slotDate,
+          slotName
+        };
+        $('privateUnlockDialog').showModal();
+        return;
+      }
+    }
+
     slotLockRunning = true;
+
 
     const selectedLock = manualLocks.find(item =>
       item.slot_date === slotDate &&
