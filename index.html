@@ -1362,8 +1362,7 @@
           }
 
           if (flow === "private-guest") {
-            await selectAccessType("guest");
-            openPrivateExperience();
+            await openAdminPrivateGuestSelection();
             return;
           }
 
@@ -5282,6 +5281,406 @@ async function adminLogout() {
   await supabaseClient.auth.signOut();
   document.getElementById("admin-password").value = "";
   showScreen("screen-access");
+}
+
+let selectedAdminPrivateGuestAuthorization = null;
+
+async function openAdminPrivateGuestSelection() {
+  const dialog = document.getElementById("nomad-confirm-dialog");
+  const title = document.getElementById("nomad-confirm-title");
+  const details = document.getElementById("nomad-confirm-details");
+
+  if (!dialog || !title || !details || dialog.open) {
+    return null;
+  }
+
+  selectedAdminPrivateGuestAuthorization = null;
+
+  try {
+    const { data: isAdmin, error: adminError } =
+      await supabaseClient.rpc("is_vanbooking_admin");
+
+    if (adminError || isAdmin !== true) {
+      throw new Error("Admin access denied");
+    }
+
+    const dateParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date());
+
+    const getDatePart = type =>
+      dateParts.find(part => part.type === type).value;
+
+    const today =
+      `${getDatePart("year")}-${getDatePart("month")}-${getDatePart("day")}`;
+
+    const endDate = new Date(today + "T12:00:00Z");
+    endDate.setUTCDate(endDate.getUTCDate() + 31);
+
+    const { data, error } = await supabaseClient.rpc(
+      "admin_get_private_partner_authorizations",
+      {
+        p_from: today,
+        p_to: endDate.toISOString().slice(0, 10)
+      }
+    );
+
+    if (error) throw error;
+
+    const available = (data || []).filter(a =>
+      a.partner_name === "GUEST" &&
+      a.status === "authorized" &&
+      a.booking_id == null &&
+      new Date(a.starts_at).getTime() > Date.now()
+    );
+
+    if (!available.length) {
+      await nomadConfirmAction(
+        "PRIVATE GUEST",
+        "No authorized Private Guest slots available."
+      );
+      return null;
+    }
+
+    title.textContent = "SELECT AUTHORIZED PRIVATE GUEST";
+    details.textContent = "";
+
+    const select = document.createElement("select");
+    select.style.cssText =
+      "width:100%;padding:12px;border:1px solid #d9e0e3;" +
+      "border-radius:8px;background:#fff;font-size:15px;";
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select authorized date and time";
+    select.appendChild(placeholder);
+
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+
+    available.forEach(a => {
+      const option = document.createElement("option");
+      option.value = a.authorization_id;
+      option.textContent =
+        formatter.format(new Date(a.starts_at)) +
+        " · H" + a.duration_hours +
+        " · €" + (a.duration_hours === 4 ? 299 : 449);
+      select.appendChild(option);
+    });
+
+    details.appendChild(select);
+
+    const continueButton = dialog.querySelector(
+      'button[value="ok"]'
+    );
+
+    const originalText = continueButton.textContent;
+    continueButton.textContent = "CONTINUE";
+    continueButton.disabled = true;
+
+    select.addEventListener("change", () => {
+      continueButton.disabled = !select.value;
+    });
+
+    dialog.returnValue = "";
+
+    const approved = await new Promise(resolve => {
+      dialog.addEventListener("close", () => {
+        resolve(dialog.returnValue === "ok");
+      }, { once: true });
+
+      dialog.showModal();
+    });
+
+    continueButton.textContent = originalText;
+    continueButton.disabled = false;
+
+    if (!approved || !select.value) return null;
+
+    selectedAdminPrivateGuestAuthorization =
+      available.find(a =>
+        a.authorization_id === select.value
+      ) || null;
+
+      if (selectedAdminPrivateGuestAuthorization) {
+        await openAdminPrivateGuestBookingForm(
+          selectedAdminPrivateGuestAuthorization
+        );
+      }
+
+      return selectedAdminPrivateGuestAuthorization;
+
+  } catch (error) {
+    console.error("Private Guest selection:", error);
+    await nomadConfirmAction(
+      "PRIVATE GUEST",
+      error.message || "Unable to load authorizations"
+    );
+    return null;
+  }
+}
+
+async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
+  const dialog = document.getElementById("nomad-confirm-dialog");
+  const title = document.getElementById("nomad-confirm-title");
+  const details = document.getElementById("nomad-confirm-details");
+
+  if (!authorization || !dialog || dialog.open) return;
+
+  const dateTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Atlantic/Canary",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date(authorization.starts_at));
+
+  const hours = Number(authorization.duration_hours);
+  const price = hours === 4 ? 299 : 449;
+  const requestId = draft?.requestId || crypto.randomUUID();
+
+  title.textContent = "PRIVATE GUEST BOOKING";
+  details.textContent = "";
+
+  const summary = document.createElement("div");
+  summary.textContent =
+    `${dateTime}\nPRIVATE H${hours} · €${price}`;
+  summary.style.cssText =
+    "text-align:center;font-weight:700;margin-bottom:16px;";
+
+  const form = document.createElement("form");
+  form.noValidate = true;
+
+  const addField = (labelText, type, required = false) => {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    label.style.cssText =
+      "display:block;margin:12px 0 6px;font-size:13px;";
+
+    const input = document.createElement("input");
+    input.type = type;
+    input.required = required;
+    input.style.cssText =
+      "width:100%;padding:12px;border:1px solid #d9e0e3;" +
+      "border-radius:8px;box-sizing:border-box;";
+
+    form.append(label, input);
+    return input;
+  };
+
+  const customerName = addField("Customer name *", "text", true);
+  const customerPhone = addField("WhatsApp *", "tel", true);
+  customerPhone.value = "+34 ";
+
+  const customerEmail = addField("Email (optional)", "email");
+
+  const passengers = addField("Passengers (1–8) *", "number", true);
+  passengers.min = "1";
+  passengers.max = "8";
+  passengers.step = "1";
+  passengers.value = "1";
+
+  const pickup = addField("Pickup location *", "text", true);
+
+  const notesLabel = document.createElement("label");
+  notesLabel.textContent = "Notes (optional)";
+  const notes = document.createElement("textarea");
+  notes.rows = 3;
+  notes.style.cssText =
+    "width:100%;padding:12px;border:1px solid #d9e0e3;" +
+    "border-radius:8px;box-sizing:border-box;";
+    form.append(notesLabel, notes);
+
+    if (draft) {
+      customerName.value = draft.name || "";
+      customerPhone.value = draft.phone || "+34 ";
+      customerEmail.value = draft.email || "";
+      passengers.value = draft.passengers || "1";
+      pickup.value = draft.pickup || "";
+      notes.value = draft.notes || "";
+    }
+
+    details.append(summary, form);
+
+  const okButton = dialog.querySelector('button[value="ok"]');
+  const cancelButton = dialog.querySelector('button[value="cancel"]');
+  const originalOk = okButton.textContent;
+
+  okButton.textContent = "CREATE BOOKING";
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+  });
+
+  const validationMessage = document.createElement("p");
+  validationMessage.style.cssText =
+    "color:#b42318;font-size:13px;margin:12px 0 0;";
+  validationMessage.setAttribute("role", "alert");
+  details.appendChild(validationMessage);
+
+  const validateBeforeClose = event => {
+    const pax = Number(passengers.value);
+    const phoneDigits = customerPhone.value.replace(/\D/g, "");
+
+    const valid =
+      customerName.value.trim().length > 0 &&
+      phoneDigits.length >= 9 &&
+      Number.isInteger(pax) &&
+      pax >= 1 &&
+      pax <= 8 &&
+      pickup.value.trim().length > 0 &&
+      (!customerEmail.value.trim() ||
+        customerEmail.checkValidity());
+
+    if (!valid) {
+      event.preventDefault();
+      validationMessage.textContent =
+        "Please complete all required fields correctly.";
+      return;
+    }
+
+    validationMessage.textContent = "";
+  };
+
+  okButton.addEventListener("click", validateBeforeClose);
+
+  dialog.returnValue = "";
+
+  const approved = await new Promise(resolve => {
+    dialog.addEventListener("close", () => {
+      resolve(dialog.returnValue === "ok");
+    }, { once: true });
+
+    dialog.showModal();
+  });
+
+  okButton.removeEventListener("click", validateBeforeClose);
+  okButton.textContent = originalOk;
+
+  if (!approved) return;
+
+  const pax = Number(passengers.value);
+  const name = customerName.value.trim();
+  const phone = customerPhone.value.trim();
+  const email = customerEmail.value.trim();
+  const pickupLocation = pickup.value.trim();
+
+  if (
+    !name ||
+    phone.replace(/\D/g, "").length < 9 ||
+    !Number.isInteger(pax) ||
+    pax < 1 ||
+    pax > 8 ||
+    !pickupLocation ||
+    (email && !customerEmail.checkValidity())
+  ) {
+    await nomadConfirmAction(
+      "PRIVATE GUEST",
+      "Please complete all required fields correctly."
+    );
+    return;
+  }
+
+  const confirmed = await nomadConfirmAction(
+    "CONFIRM PRIVATE GUEST",
+    `${name}\n${dateTime}\n` +
+    `PRIVATE H${hours} · ${pax} passengers\n` +
+    `Total: €${price}\n\n` +
+    "Create this booking as PENDING / UNPAID?"
+  );
+
+  if (!confirmed) {
+    await openAdminPrivateGuestBookingForm(authorization, {
+      name,
+      phone,
+      email,
+      passengers: passengers.value,
+      pickup: pickupLocation,
+      notes: notes.value,
+      requestId
+    });
+    return;
+  }
+
+  try {
+    const { data: bookingCode, error } = await supabaseClient.rpc(
+      "admin_create_private_guest_booking",
+      {
+        p_authorization_id: authorization.authorization_id,
+        p_passengers: pax,
+        p_customer_name: name,
+        p_customer_phone: phone,
+        p_customer_email: email || null,
+        p_pickup_location: pickupLocation,
+        p_notes: notes.value.trim() || null,
+        p_request_id: requestId
+      }
+    );
+
+    if (error) throw error;
+
+    if (
+      typeof bookingCode !== "string" ||
+      !bookingCode.trim()
+    ) {
+      throw new Error(
+        "Booking response could not be verified. " +
+        "Check Supabase before trying again."
+      );
+    }
+
+    const iframe = document.getElementById("nef-admin-calendar-v4");
+
+    if (iframe) {
+      try {
+        iframe.src = iframe.getAttribute("src");
+      } catch (refreshError) {
+        console.warn(
+          "Private Guest created; V4 refresh failed:",
+          refreshError
+        );
+      }
+    }
+
+    await nomadConfirmAction(
+      "PRIVATE GUEST CREATED",
+      `Booking code: ${bookingCode}\n` +
+      `Total: €${price}\n` +
+      "Status: PENDING PAYMENT\n\n" +
+      "The Santander payment link is not yet available."
+    );
+
+  } catch (error) {
+    console.error("Private Guest booking:", error);
+
+    await nomadConfirmAction(
+      "BOOKING ERROR",
+      (error.message || "Unable to create Private Guest booking.") +
+      "\n\nYour customer details will be restored."
+    );
+
+    await openAdminPrivateGuestBookingForm(authorization, {
+      name,
+      phone,
+      email,
+      passengers: String(pax),
+      pickup: pickupLocation,
+      notes: notes.value,
+      requestId
+    });
+  }
 }
 
 async function openAdminPanel() {
