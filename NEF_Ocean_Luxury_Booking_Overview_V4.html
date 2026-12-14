@@ -861,16 +861,9 @@ body {
             : '—'}
         </div>
 
-        <div class="slot-actions">
+        <div class="slot-actions">        
           
           ${privateAuthorization?.partner_name === 'GUEST' &&
-            (
-              !privateAuthorization.booking_id
-                ? privateAuthorization.status === 'authorized'
-                : ['pending', 'confirmed'].includes(
-                    privateAuthorization.guest_booking_status
-                  )
-            ) &&
             k >= todayKey ? `
             <button type="button"
               style="display:none"
@@ -1480,16 +1473,6 @@ body {
       $('movePrivateSave').disabled = true;
       return;
     }
-   
-    const confirmed = window.confirm(
-      'Move this Private Guest to ' +
-      destination +
-      '?\n\nThe departure time and Private H4/H8 duration ' +
-      'will remain unchanged. Existing booking and payment ' +
-      'details will be preserved.'
-    );
-
-    if (!confirmed) return;
 
     movePrivatePending = true;
     $('movePrivateSave').disabled = true;
@@ -1514,23 +1497,14 @@ body {
 
       const auth = privateAuthorizations.find(item =>
         item.authorization_id === authorizationId
-      );
-
+      );   
       
       if (!auth ||
           auth.partner_name !== 'GUEST' ||
-          (
-            !auth.booking_id
-              ? auth.status !== 'authorized'
-              : !['pending', 'confirmed'].includes(
-                  auth.guest_booking_status
-                )
-          ) ||
           !auth.starts_at ||
           ![4, 8].includes(Number(auth.duration_hours))) {
         return;
       }
-
 
       const p = canaryParts(auth.starts_at);
 
