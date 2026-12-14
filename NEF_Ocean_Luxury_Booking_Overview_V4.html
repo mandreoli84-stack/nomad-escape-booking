@@ -1488,11 +1488,25 @@ const dayButton = event.target.closest('[data-day-lock]');
 
     slotLockRunning = true;
 
+    const selectedLock = manualLocks.find(item =>
+      item.slot_date === slotDate &&
+      item.slot_name === slotName
+    );
+
+    const selectedAuthorization = privateAuthorizations.find(item =>
+      item.authorization_id === selectedLock?.private_authorization_id
+    );
+
     window.parent.postMessage({
       type: 'NEF_V4_SLOT_LOCK',
       action,
       slotDate,
-      slotName
+      slotName,
+      authorizationId: selectedAuthorization?.authorization_id || null,
+      privateType: selectedAuthorization?.partner_name === 'GUEST'
+        ? 'guest'
+        : selectedAuthorization ? 'partner' : null,
+      privateBooked: Boolean(selectedAuthorization?.booking_id)
     }, '*');
   });
     window.addEventListener('message', event => {

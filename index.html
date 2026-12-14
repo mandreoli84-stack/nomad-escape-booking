@@ -2281,6 +2281,19 @@
 
           const isPrivateUnlock = action === "private-unlock";
 
+          const isGuestPrivateUnlock =
+            isPrivateUnlock &&
+            event.data.privateType === "guest";
+
+          if (isGuestPrivateUnlock && event.data.privateBooked) {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_SLOT_LOCK_RESULT",
+              success: false,
+              message: "Private Guest cancellation is temporarily disabled until Santander payment verification is available."
+            }, "*");
+            return;
+          }
+
           const approved = await nomadConfirmAction(
             isPrivateUnlock
               ? "CONFIRM PRIVATE CANCELLATION"
