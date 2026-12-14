@@ -5372,7 +5372,9 @@ async function openAdminPrivateGuestSelection() {
       const option = document.createElement("option");
       option.value = a.authorization_id;
       option.textContent =
-        formatter.format(new Date(a.starts_at)) +
+        formatDateWithOrdinal(
+          formatter.format(new Date(a.starts_at))
+        ) +
         " · H" + a.duration_hours +
         " · €" + (a.duration_hours === 4 ? 299 : 449);
       select.appendChild(option);
@@ -5437,15 +5439,17 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
 
   if (!authorization || !dialog || dialog.open) return;
 
-  const dateTime = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Atlantic/Canary",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).format(new Date(authorization.starts_at));
+  const dateTime = formatDateWithOrdinal(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Atlantic/Canary",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date(authorization.starts_at))
+  );
 
   const hours = Number(authorization.duration_hours);
   const price = hours === 4 ? 299 : 449;
@@ -5493,6 +5497,18 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
   passengers.value = "1";
 
   const pickup = addField("Pickup location *", "text", true);
+
+  const toPrivateGuestTitleCase = value =>
+    value.trim().replace(/\s+/g, " ").toLocaleLowerCase()
+      .replace(/(^|[\s'-])(\p{L})/gu,
+        (_, separator, letter) =>
+          separator + letter.toLocaleUpperCase());
+
+  [customerName, pickup].forEach(input => {
+    input.addEventListener("blur", () => {
+      input.value = toPrivateGuestTitleCase(input.value);
+    });
+  });
 
   const notesLabel = document.createElement("label");
   notesLabel.textContent = "Notes (optional)";
@@ -5572,10 +5588,10 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
   if (!approved) return;
 
   const pax = Number(passengers.value);
-  const name = customerName.value.trim();
+  const name = toPrivateGuestTitleCase(customerName.value);
   const phone = customerPhone.value.trim();
   const email = customerEmail.value.trim();
-  const pickupLocation = pickup.value.trim();
+  const pickupLocation = toPrivateGuestTitleCase(pickup.value);
 
   if (
     !name ||
