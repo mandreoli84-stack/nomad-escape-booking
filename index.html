@@ -5632,8 +5632,34 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
   };
 
   const customerName = addField("Customer name *", "text", true);
-  const customerPhone = addField("WhatsApp *", "tel", true);
-  customerPhone.value = "+34 ";
+
+  const phoneLabel = document.createElement("label");
+  phoneLabel.textContent = "WhatsApp *";
+  phoneLabel.style.cssText =
+    "display:block;margin:12px 0 6px;font-size:13px;";
+
+  const phoneRow = document.createElement("div");
+  phoneRow.className = "phone-row";
+
+  const countryPrefix = document.createElement("select");
+  countryPrefix.className = "country-code";
+  countryPrefix.setAttribute("aria-label", "Country code");
+
+  const sourcePrefixes = document.getElementById("country-code");
+  countryPrefix.innerHTML = sourcePrefixes.innerHTML;
+  countryPrefix.value = "+34";
+
+  const customerPhone = document.createElement("input");
+  customerPhone.type = "tel";
+  customerPhone.required = true;
+  customerPhone.placeholder = "Phone number";
+  customerPhone.autocomplete = "tel-national";
+
+  phoneRow.append(countryPrefix, customerPhone);
+  form.append(phoneLabel, phoneRow);
+
+  const getCustomerPhone = () =>
+    countryPrefix.value + customerPhone.value.replace(/\D/g, "");
 
   const customerEmail = addField("Email (optional)", "email");
 
@@ -5668,7 +5694,21 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
 
     if (draft) {
       customerName.value = draft.name || "";
-      customerPhone.value = draft.phone || "+34 ";
+
+      const savedPhone = String(draft.phone || "").trim();
+      const prefixes = Array.from(countryPrefix.options)
+        .map(option => option.value)
+        .sort((a, b) => b.length - a.length);
+
+      const matchedPrefix = prefixes.find(prefix =>
+        savedPhone.startsWith(prefix)
+      );
+
+      countryPrefix.value = matchedPrefix || "+34";
+      customerPhone.value = matchedPrefix
+        ? savedPhone.slice(matchedPrefix.length).trim()
+        : savedPhone;
+
       customerEmail.value = draft.email || "";
       passengers.value = draft.passengers || "1";
       pickup.value = draft.pickup || "";
@@ -5695,7 +5735,7 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
 
   const validateBeforeClose = event => {
     const pax = Number(passengers.value);
-    const phoneDigits = customerPhone.value.replace(/\D/g, "");
+    const phoneDigits = getCustomerPhone().replace(/\D/g, "");
 
     const valid =
       customerName.value.trim().length > 0 &&
@@ -5736,7 +5776,7 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
 
   const pax = Number(passengers.value);
   const name = toPrivateGuestTitleCase(customerName.value);
-  const phone = customerPhone.value.trim();
+  const phone = getCustomerPhone();
   const email = customerEmail.value.trim();
   const pickupLocation = toPrivateGuestTitleCase(pickup.value);
 
