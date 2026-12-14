@@ -450,10 +450,12 @@ body {
 <dialog id="privateUnlockDialog" class="info-dialog">
   <div class="info-dialog-head">
     <h3>PRIVATE GUEST</h3>
+    
     <button type="button"
-      onclick="document.getElementById('privateUnlockDialog').close()">
+      onclick="document.getElementById('privateUnlockCancel').click()">
       ×
     </button>
+
   </div>
 
   <div class="info-dialog-body">
@@ -1478,12 +1480,13 @@ body {
       $('movePrivateSave').disabled = true;
       return;
     }
-
+   
     const confirmed = window.confirm(
-      'Move this Private Guest booking to ' +
+      'Move this Private Guest to ' +
       destination +
-      '?\n\nThe departure time, booking code, ' +
-      'passengers and payment status will remain unchanged.'
+      '?\n\nThe departure time and Private H4/H8 duration ' +
+      'will remain unchanged. Existing booking and payment ' +
+      'details will be preserved.'
     );
 
     if (!confirmed) return;
