@@ -2292,38 +2292,50 @@
 
           if (
             missingPrivateAuthorization ||
-            (isGuestPrivateUnlock && event.data.privateBooked)
+            (isGuestPrivateUnlock && !event.data.privateBooked)
           ) {
             iframe.contentWindow.postMessage({
               type: "NEF_V4_SLOT_LOCK_RESULT",
               success: false,
               message: missingPrivateAuthorization
                 ? "Private authorization data unavailable. Refresh the calendar and try again."
-                : "Private Guest cancellation is temporarily disabled until Santander payment verification is available."
+                : "Private Guest authorization without a booking cannot be cancelled using this function."
             }, "*");
             return;
           }
 
           const approved = await nomadConfirmAction(
-            isPrivateUnlock
-              ? "CONFIRM PRIVATE CANCELLATION"
-              : action === "lock"
-                ? "CONFIRM LOCK"
-                : "CONFIRM UNLOCK",
+            isGuestPrivateUnlock
+              ? "CONFIRM PRIVATE GUEST CANCELLATION"
+              : isPrivateUnlock
+                ? "CONFIRM PRIVATE CANCELLATION"
+                : action === "lock"
+                  ? "CONFIRM LOCK"
+                  : "CONFIRM UNLOCK",
             `${slotDate}\n${slotLabel}\nMain van\n\n` +
-            (isPrivateUnlock
+            (isGuestPrivateUnlock
               ? "WARNING: PERMANENT DELETION\n\n" +
-                "If this Private has already been booked, the VP booking, " +
-                "its authorization and associated customer data will be " +
-                "permanently deleted from the database, provided there " +
-                "are no protected payment records.\n\n" +
-                "If it has not been booked, only the authorization " +
-                "and its reserved slots will be removed.\n\n" +
+                "I confirm that I have checked Santander and that " +
+                "NO payment link has been issued and NO payment " +
+                "has been received.\n\n" +
+                "The Private Guest booking, authorization, vehicle " +
+                "locks and exclusive customer data will be permanently " +
+                "deleted if all database safety checks pass.\n\n" +
                 "THIS ACTION CANNOT BE UNDONE.\n\n" +
-                "Do you want to continue?"
-              : action === "lock"
-                ? "Block new bookings for this time slot?"
-                : "Remove the manual block from this time slot?")
+                "Do you confirm?"
+              : isPrivateUnlock
+                ? "WARNING: PERMANENT DELETION\n\n" +
+                  "If this Private has already been booked, the VP booking, " +
+                  "its authorization and associated customer data will be " +
+                  "permanently deleted from the database, provided there " +
+                  "are no protected payment records.\n\n" +
+                  "If it has not been booked, only the authorization " +
+                  "and its reserved slots will be removed.\n\n" +
+                  "THIS ACTION CANNOT BE UNDONE.\n\n" +
+                  "Do you want to continue?"
+                : action === "lock"
+                  ? "Block new bookings for this time slot?"
+                  : "Remove the manual block from this time slot?")
           );
 
           if (!approved) {
@@ -2351,25 +2363,38 @@
             }
 
             const { data, error } = await supabaseClient.rpc(
-              action === "lock"
-                ? "admin_lock_vehicle_slot"
-                : "admin_unlock_vehicle_slot",
-              {
-                p_vehicle_id: "1cf3b533-271c-42a2-8569-2ab12c0e2e20",
-                p_slot_date: slotDate,
-                p_slot_name: slotName
-              }
+              isGuestPrivateUnlock
+                ? "admin_unlock_private_guest_booking"
+                : action === "lock"
+                  ? "admin_lock_vehicle_slot"
+                  : "admin_unlock_vehicle_slot",
+              isGuestPrivateUnlock
+                ? {
+                    p_authorization_id: event.data.authorizationId,
+                    p_confirm_no_payments: true
+                  }
+                : {
+                    p_vehicle_id: "1cf3b533-271c-42a2-8569-2ab12c0e2e20",
+                    p_slot_date: slotDate,
+                    p_slot_name: slotName
+                  }
             );
 
             if (error) throw error;
 
-            const expectedResults = action === "lock"
-              ? ["LOCKED"]
-              : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
-            
-            if (!data || !expectedResults.includes(data.result)) {
+            const rpcResult = isGuestPrivateUnlock
+              ? data
+              : data?.result;
+
+            const expectedResults = isGuestPrivateUnlock
+              ? ["PRIVATE_GUEST_BOOKING_DELETED"]
+              : action === "lock"
+                ? ["LOCKED"]
+                : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
+
+            if (!expectedResults.includes(rpcResult)) {
               throw new Error(
-                data?.result === "ACTIVE_BOOKINGS"
+                rpcResult === "ACTIVE_BOOKINGS"
                   ? "ACTIVE_BOOKINGS"
                   : "Unexpected lock result"
               );
@@ -2378,7 +2403,7 @@
             iframe.contentWindow.postMessage({
               type: "NEF_V4_SLOT_LOCK_RESULT",
               success: true,
-              result: data.result
+              result: rpcResult
             }, "*");
 
           } catch (error) {
