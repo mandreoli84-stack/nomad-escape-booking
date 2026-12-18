@@ -12092,7 +12092,7 @@ async function downloadGuestBookingPDF() {
               ? operationalByBooking.get(item.booking_id) || null
               : null,
           duration_hours:
-            String(item.booking_code || "").startsWith("VP-")
+          /^(VP|VPGA)-/.test(item.booking_code || "")
               ? durationByBooking.get(item.booking_id) || null
               : null
         }));
@@ -12266,7 +12266,7 @@ async function downloadGuestBookingPDF() {
           : 0;
 
           const tour = String(
-            String(b.booking_code || "").startsWith("VP-") &&
+            /^(VP|VPGA)-/.test(b.booking_code || "") &&
             [4, 8].includes(Number(b.duration_hours))
               ? `PRIVATE H${b.duration_hours}`
               : b.tour_name || b.service_type || "Tour"
@@ -12477,7 +12477,7 @@ async function downloadGuestBookingPDF() {
                 ${!checkedIn ? `
                   <div>📅 ${driverEscape(dateText)}</div>
                   <div>🚐 ${driverEscape(
-                    String(b.booking_code || "").startsWith("VP-") &&
+                    /^(VP|VPGA)-/.test(b.booking_code || "") &&
                     [4, 8].includes(Number(b.duration_hours))
                       ? `PRIVATE H${b.duration_hours}`
                       : b.tour_name || b.service_type || "Tour"
