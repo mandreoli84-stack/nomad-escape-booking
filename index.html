@@ -9453,7 +9453,9 @@ async function continueFromReview() {
     let requestOutcomeUnknown = false;
     
     try {
-      const fullPhone = booking.phonePrefix + booking.phone;
+      const fullPhone =
+        document.getElementById("country-code").value +
+        booking.phone.replace(/\D/g, "");
 
     let browserId = localStorage.getItem("nomad_guest_browser_id");
 
