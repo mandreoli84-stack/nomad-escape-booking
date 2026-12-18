@@ -7200,7 +7200,7 @@ async function checkBusinessPassword() {
 
     if (minimumParticipantsNote) {
       minimumParticipantsNote.style.display =
-        booking.bookingCode?.startsWith("VP-") ? "none" : "flex";
+      /^(VP|VPGA)-/.test(booking.bookingCode || "") ? "none" : "flex";
     }
       document.getElementById("confirmation-back-button").style.display =
         isPartner ? "none" : "";
