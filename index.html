@@ -1368,8 +1368,7 @@
           }
 
           if (flow === "private-partner") {
-            await selectAccessType("business");
-            // Private Experience is selected from the Partner tour card
+            await selectAccessType("business", false, true);
             return;
           }
         }
@@ -4055,7 +4054,7 @@
     </div>
 
     <div class="bottom-buttons">
-      <button class="secondary" onclick="showScreen('screen-tour')">
+      <button id="private-experience-back" class="secondary" onclick="showScreen('screen-tour')">
         BACK
       </button>
     </div>
@@ -6634,10 +6633,15 @@ async function createAssistedBooking() {
     pickup: ""
   };
   
-  async function selectAccessType(type, forceBusinessLogin = false) {
+  async function selectAccessType(type, forceBusinessLogin = false, privatePartnerShortcut = false) {
     booking.adminLiveGuest = false;
     booking.adminV4PartnerBooking = false;
+    booking.adminPrivatePartnerShortcut =
+      type === "business" && privatePartnerShortcut;
     booking.accessType = type;
+
+    document.getElementById("private-experience-back").hidden =
+      booking.adminPrivatePartnerShortcut;
 
     if (!forceBusinessLogin) {
       selectedAdminPartner = null;
@@ -6748,7 +6752,11 @@ async function createAssistedBooking() {
         data.partnerName || ""
       );
 
-      showScreen("screen-tour");
+      if (booking.adminPrivatePartnerShortcut) {
+        openPrivateExperience();
+      } else {
+        showScreen("screen-tour");
+      }
       
     } catch (error) {
       console.error("Business session verification:", error);
@@ -7041,7 +7049,11 @@ async function checkBusinessPassword() {
     codeInput.value = "";
     passwordInput.value = "";
 
-    showScreen("screen-tour");
+    if (booking.adminPrivatePartnerShortcut) {
+      openPrivateExperience();
+    } else {
+      showScreen("screen-tour");
+    }
 
   } catch (error) {
     console.error("Business login error:", error);
