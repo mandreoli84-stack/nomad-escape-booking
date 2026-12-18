@@ -1199,6 +1199,7 @@
     (function () {
       let calendarRequestRunning = false;
       let privateMoveRunning = false;
+      let sharedManageRunning = false;
     
       window.addEventListener("message", async function (event) {
         const iframe = document.getElementById("nef-admin-calendar-v4");
@@ -2633,6 +2634,208 @@
             });
           } finally {
             privateMoveRunning = false;
+          }
+
+          return;
+        }
+
+        // LIVE SEATS — MANAGE BOOKING
+        if (event.data?.type === "NEF_V4_MANAGE_BOOKING") {
+          if (sharedManageRunning) return;
+          sharedManageRunning = true;
+
+          const { action, tripId, bookingId, newDate, newTime } =
+            event.data;
+
+          const sendResult = result => {
+            iframe.contentWindow.postMessage({
+              type: "NEF_V4_MANAGE_BOOKING_RESULT",
+              action,
+              tripId,
+              bookingId,
+              ...result
+            }, "*");
+          };
+
+          try {
+            const activeScreen = document.getElementById(
+              "screen-admin-booking-overview"
+            );
+
+            if (!activeScreen?.classList.contains("active")) {
+              throw new Error("Admin calendar is not active");
+            }
+
+            const validId = value =>
+              typeof value === "string" &&
+              /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+                .test(value);
+
+            if (
+              !["load", "move", "delete"].includes(action) ||
+              !validId(tripId)
+            ) {
+              throw new Error("Invalid MANAGE BOOKING request");
+            }
+
+            const { data: authData, error: authError } =
+              await supabaseClient.auth.getUser();
+
+            if (authError || !authData?.user) {
+              throw new Error("Admin login required");
+            }
+
+            const { data: isAdmin, error: adminError } =
+              await supabaseClient.rpc("is_vanbooking_admin");
+
+            if (adminError || isAdmin !== true) {
+              throw new Error("Admin access denied");
+            }
+
+            let query = supabaseClient
+              .from("bookings")
+              .select(
+                "id, booking_code, booking_source, passengers, " +
+                "payment_status, " +
+                "customers!bookings_customer_id_fkey(full_name)"
+              )
+              .eq("trip_id", tripId)
+              .eq("service_type", "shared")
+              .eq("status", "confirmed");
+
+            if (action !== "load") {
+              if (!validId(bookingId)) {
+                throw new Error("Invalid booking");
+              }
+
+              query = query.eq("id", bookingId);
+            }
+
+            const { data: bookings, error: bookingsError } =
+              await query.order("created_at");
+
+            if (bookingsError) throw bookingsError;
+
+            if (action === "load") {
+              sendResult({
+                success: true,
+                bookings: (bookings || []).map(b => ({
+                  booking_id: b.id,
+                  booking_code: b.booking_code,
+                  booking_source: b.booking_source,
+                  passengers: b.passengers,
+                  payment_status: b.payment_status,
+                  customer_name: b.customers?.full_name || ""
+                }))
+              });
+              return;
+            }
+
+            const booking = bookings?.[0];
+
+            if (!booking) {
+              throw new Error("Booking no longer available");
+            }
+
+            const bookingDetails =
+              `Guest: ${booking.customers?.full_name || ""}\n` +
+              `BC: ${booking.booking_code || ""}\n` +
+              `Passengers: ${booking.passengers}\n\n`;
+
+            if (action === "move") {
+              const validDate =
+                typeof newDate === "string" &&
+                /^\d{4}-\d{2}-\d{2}$/.test(newDate) &&
+                !Number.isNaN(Date.parse(newDate + "T12:00:00Z")) &&
+                new Date(newDate + "T12:00:00Z")
+                  .toISOString().slice(0, 10) === newDate;
+
+              const validTime =
+                typeof newTime === "string" &&
+                /^([01]\d|2[0-3]):[0-5]\d$/.test(newTime);
+
+              if (!validDate || !validTime) {
+                throw new Error("Invalid departure date or time");
+              }
+
+              const approved = await nomadConfirmAction(
+                "CONFIRM MOVE BOOKING",
+                bookingDetails +
+                `New departure: ${newDate} at ${newTime}\n\n` +
+                "Move this booking and release its original seats?"
+              );
+
+              if (!approved) {
+                sendResult({ success: false, cancelled: true });
+                return;
+              }
+
+              const { data, error } = await supabaseClient.rpc(
+                "admin_move_shared_booking",
+                {
+                  p_booking_id: bookingId,
+                  p_new_date: newDate,
+                  p_new_time: newTime + ":00"
+                }
+              );
+
+              if (error) throw error;
+
+              if (data?.result !== "BOOKING_MOVED") {
+                throw new Error("Unexpected MOVE BOOKING response");
+              }
+
+              sendResult({
+                success: true,
+                result: data.result,
+                newTripId: data.new_trip_id
+              });
+
+              return;
+            }
+
+            const approved = await nomadConfirmAction(
+              "CONFIRM DELETE BOOKING",
+              bookingDetails +
+              "Remove this booking and release its seats?\n\n" +
+              "Financial records will be retained where required.\n" +
+              "No automatic refund will be issued."
+            );
+
+            if (!approved) {
+              sendResult({ success: false, cancelled: true });
+              return;
+            }
+
+            const { data, error } = await supabaseClient.rpc(
+              "admin_delete_shared_booking",
+              { p_booking_id: bookingId }
+            );
+
+            if (error) throw error;
+
+            if (
+              !["BOOKING_DELETED", "BOOKING_CANCELLED"]
+                .includes(data?.result)
+            ) {
+              throw new Error("Unexpected DELETE BOOKING response");
+            }
+
+            sendResult({
+              success: true,
+              result: data.result
+            });
+
+          } catch (error) {
+            console.error("Live Seats MANAGE BOOKING:", error);
+
+            sendResult({
+              success: false,
+              message: error.message || "MANAGE BOOKING failed"
+            });
+
+          } finally {
+            sharedManageRunning = false;
           }
 
           return;
