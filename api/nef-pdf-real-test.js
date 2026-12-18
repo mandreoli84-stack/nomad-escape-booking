@@ -73,7 +73,7 @@ export default async function handler(req, res) {
 
   if (
     typeof BOOKING_CODE !== 'string' ||
-    !/^(VG|VB|VGA|VP)-[A-Z0-9-]{1,60}$/.test(BOOKING_CODE)
+    !/^(VG|VB|VGA|VP|VPGA)-[A-Z0-9-]{1,60}$/.test(BOOKING_CODE)
   ) {
     return jsonError(res, 400, 'INVALID_BOOKING_CODE');
   }
@@ -105,8 +105,8 @@ export default async function handler(req, res) {
     const b = bookings[0];
 
     const isPrivate =
-      b.service_type === 'private' &&
-      b.booking_source === 'business';
+    b.service_type === 'private' &&
+    ['business', 'guest'].includes(b.booking_source);
 
     if (!b.customer_id || (!isPrivate && !b.trip_id)) {
       return jsonError(res, 422, 'BOOKING_RELATIONS_MISSING');
