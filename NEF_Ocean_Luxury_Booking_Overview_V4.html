@@ -790,12 +790,7 @@ body {
       </div>`;
     }
       
-    if (manuallyLocked) {
-      const names = [...list, ...continuing]
-        .map(trip => trip.tour_title);
-   
-      const tourNames = [...new Set(names)];
-   
+    if (manuallyLocked) { 
       
       return `<div class="slot manual-slot">
         ${slotLock.private_authorization_id ? `
@@ -847,9 +842,7 @@ body {
         <div class="tour-name">
           ${slotLock.private_authorization_id
             ? escapeHtml(privateAuthorization?.partner_name || 'Private Partner')
-            : tourNames.length
-              ? tourNames.map(escapeHtml).join(', ')
-              : 'Manually locked'}
+            : 'Manually locked'}
         </div>
         <div class="seat-count">
           ${privateAuthorization
