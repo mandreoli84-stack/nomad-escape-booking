@@ -4411,7 +4411,20 @@
              type="tel"
              autocomplete="section-private-partner tel-national"
              placeholder="Phone number">
+
+      <button id="private-wa-verify"
+              class="primary"
+              type="button"
+              style="flex:0 0 auto;padding:0 9px;min-height:42px;font-size:11px;white-space:nowrap;"
+              hidden
+              disabled>
+        VERIFY
+      </button>
     </div>
+
+    <div id="private-wa-status"
+        class="helper"
+        role="status"></div>
 
     <label for="private-booking-pickup">
       Pickup Location From Corralejo
@@ -8195,6 +8208,60 @@ async function checkBusinessPassword() {
     validatePrivatePartnerDetails();
   }
 
+  function parsePrivatePartnerWhatsApp() {
+    const select = document.getElementById("private-booking-prefix");
+    const raw = document.getElementById("private-booking-phone").value.trim();
+
+    const flag = Array.from(
+      select.options[select.selectedIndex]?.textContent || ""
+    ).filter(c =>
+      c.codePointAt(0) >= 0x1F1E6 &&
+      c.codePointAt(0) <= 0x1F1FF
+    );
+
+    const country = flag.map(c =>
+      String.fromCharCode(c.codePointAt(0) - 0x1F1E6 + 65)
+    ).join("");
+
+    if (!raw || !/^[+\d\s().-]+$/.test(raw) ||
+        country.length !== 2) return null;
+
+    try {
+      const phone = window.libphonenumber?.parsePhoneNumberFromString(
+        raw, { defaultCountry: country, extract: false }
+      );
+
+      return phone?.isValid() && !phone.ext &&
+        "+" + phone.countryCallingCode === select.value
+        ? phone : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function updatePrivatePartnerWhatsApp() {
+    const input = document.getElementById("private-booking-phone");
+    const verify = document.getElementById("private-wa-verify");
+    const status = document.getElementById("private-wa-status");
+
+    const enabled = isSharedPartnerFlow();
+    const phone = enabled ? parsePrivatePartnerWhatsApp() : null;
+    const active = enabled && Boolean(input.value.trim());
+
+    verify.hidden = !enabled;
+    verify.disabled = true;
+
+    input.style.borderColor = active
+      ? (!window.libphonenumber ? "" : phone ? "#27844b" : "#b42318")
+      : "";
+
+    status.textContent = !active ? "" : !window.libphonenumber
+      ? "Number check temporarily unavailable."
+      : phone ? "Valid number format." : "Check the number and country code.";
+
+    status.style.color = phone ? "#27844b" : "#b42318";
+  }
+  
   function validatePrivatePartnerDetails() {
     const name = document.getElementById(
       "private-booking-name"
@@ -8207,6 +8274,8 @@ async function checkBusinessPassword() {
     const phone = document.getElementById(
       "private-booking-phone"
     ).value.replace(/\D/g, "");
+
+    updatePrivatePartnerWhatsApp();
 
     const pickup = document.getElementById(
       "private-booking-pickup"
