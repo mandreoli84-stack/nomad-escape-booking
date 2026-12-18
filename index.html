@@ -531,7 +531,7 @@
     #shared-wa-status:empty {
       display: none;
     }
-    
+
     .helper {
       color: #728091;
       font-size: 11px;
@@ -5609,8 +5609,7 @@
 </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <input id="customer-phone" type="tel" placeholder="Your phone number">
-</div>
+  <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.31/bundle/libphonenumber-max.js"></script>
   
 <script>
 
@@ -9191,7 +9190,12 @@ async function continueFromPeople() {
       return;
     }
 
-    if (isSharedPartnerFlow() && window.libphonenumber) {
+    if (isSharedPartnerFlow()) {
+      if (!window.libphonenumber) {
+        alert("Number check temporarily unavailable.");
+        return;
+      }
+      
       const parsed = parseSharedWhatsApp();
 
       if (!parsed) {
@@ -13378,6 +13382,14 @@ async function downloadGuestBookingPDF() {
 
     const phone = enabled ? parseSharedWhatsApp() : null;
     verify.disabled = !phone;
+
+    const continueButton = document.querySelector(
+      '#screen-details button[onclick="openReview()"]'
+    );
+
+    if (continueButton) {
+      continueButton.disabled = enabled && !phone;
+    }
 
     const active = enabled && Boolean(input.value.trim());
 
