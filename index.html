@@ -5796,11 +5796,11 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
   }
 
   const confirmed = await nomadConfirmAction(
-    "CONFIRM PRIVATE GUEST",
+    "CONFIRM PRIVATE GUEST BOOKING",
     `${name}\n${dateTime}\n` +
     `PRIVATE H${hours} · ${pax} passengers\n` +
     `Total: €${price}\n\n` +
-    "Create this booking as PENDING / UNPAID?"
+    "Confirm this booking and reserve the vehicle?"
   );
 
   if (!confirmed) {
@@ -5857,11 +5857,11 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
     }
 
     await nomadConfirmAction(
-      "PRIVATE GUEST CREATED",
+      "PRIVATE GUEST BOOKING CREATED",
       `Booking code: ${bookingCode}\n` +
       `Total: €${price}\n` +
       "Status: PENDING PAYMENT\n\n" +
-      "The Santander payment link is not yet available."
+      "The vehicle is reserved for this booking."
     );
 
   } catch (error) {
