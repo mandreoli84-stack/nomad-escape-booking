@@ -5861,7 +5861,8 @@ async function openAdminPrivateGuestBookingForm(authorization, draft = null) {
       `Booking code: ${bookingCode}\n` +
       `Total: €${price}\n` +
       "Status: PENDING PAYMENT\n\n" +
-      "The vehicle is reserved for this booking."
+      "The vehicle is reserved for this booking.",
+      true
     );
 
   } catch (error) {
@@ -12633,7 +12634,7 @@ async function downloadGuestBookingPDF() {
       });
     }
     
-    function nomadConfirmAction(title, details) {
+    function nomadConfirmAction(title, details, okOnly = false) {
       return new Promise(resolve => {
         const dialog = document.getElementById("nomad-confirm-dialog");
         const titleEl = document.getElementById("nomad-confirm-title");
@@ -12644,11 +12645,20 @@ async function downloadGuestBookingPDF() {
           return;
         }
 
+        const cancelButton = dialog.querySelector('button[value="cancel"]');
+
         titleEl.textContent = title;
         detailsEl.textContent = details;
         dialog.returnValue = "";
 
+        if (cancelButton) {
+          cancelButton.style.display = okOnly ? "none" : "";
+        }
+
         dialog.addEventListener("close", function onClose() {
+          if (cancelButton) {
+            cancelButton.style.display = "";
+          }
           resolve(dialog.returnValue === "ok");
         }, { once: true });
 
