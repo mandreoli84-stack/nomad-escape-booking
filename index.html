@@ -516,6 +516,22 @@
       min-width: 0;
     }
     
+    #shared-wa-verify {
+      flex: 0 0 auto;
+      padding: 0 9px;
+      min-height: 42px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    #shared-wa-verify[hidden] {
+      display: none;
+    }
+
+    #shared-wa-status:empty {
+      display: none;
+    }
+    
     .helper {
       color: #728091;
       font-size: 11px;
@@ -4978,8 +4994,20 @@
   <option value="+82">🇰🇷 +82</option>
 </select>
 
-  <input id="customer-phone" type="tel" placeholder="Your phone number">
-</div>
+    <input id="customer-phone" type="tel" placeholder="Your phone number">
+
+    <button id="shared-wa-verify"
+            class="primary"
+            type="button"
+            hidden
+            disabled
+            onclick="verifySharedWhatsApp()">VERIFY</button>
+    </div>
+
+    <div id="shared-wa-status"
+      class="helper"
+      role="status"
+      aria-live="polite"></div>
     
     <div class="helper">
       We'll use this number for your booking confirmation.
@@ -5581,7 +5609,8 @@
 </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <input id="customer-phone" type="tel" placeholder="Your phone number">
+</div>
   
 <script>
 
@@ -6845,6 +6874,10 @@ async function createAssistedBooking() {
       type === "business" && privatePartnerShortcut;
     booking.accessType = type;
 
+    if (type !== "business" || forceBusinessLogin || privatePartnerShortcut) {
+      clearSharedPartnerDraft();
+    }
+
     document.getElementById("private-experience-back").hidden =
       booking.adminPrivatePartnerShortcut;
 
@@ -6959,7 +6992,7 @@ async function createAssistedBooking() {
 
       if (booking.adminPrivatePartnerShortcut) {
         openPrivateExperience();
-      } else {
+      } else if (!(await restoreSharedPartnerDraft())) {
         showScreen("screen-tour");
       }
       
@@ -7235,6 +7268,8 @@ async function checkBusinessPassword() {
       .setAttribute("onclick", "showScreen('screen-access')");
 
     businessSessionToken = data.token;
+    clearSharedPartnerDraft();
+    sharedDraftScope = await makeSharedDraftScope();
     businessDefaultPickup = data.defaultPickupLocation || "";
     booking.businessPartnerName = (data.partnerName || "")
       .toLocaleLowerCase()
@@ -7401,7 +7436,8 @@ async function checkBusinessPassword() {
     screen.classList.remove("active");
   });
   
-    document.getElementById(id).classList.add("active");
+  document.getElementById(id).classList.add("active");
+    handleSharedDraftScreen(id);
 
     const appContainer = document.querySelector(".app");
 
@@ -9155,11 +9191,24 @@ async function continueFromPeople() {
       return;
     }
 
-    const phoneDigits = booking.phone.replace(/\D/g, "");
+    if (isSharedPartnerFlow() && window.libphonenumber) {
+      const parsed = parseSharedWhatsApp();
 
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-      alert("Please enter a valid WhatsApp number.");
-      return;
+      if (!parsed) {
+        alert("Please enter a valid WhatsApp number.");
+        return;
+      }
+
+      booking.phone = parsed.nationalNumber;
+      document.getElementById("customer-phone").value = booking.phone;
+
+    } else {
+      const phoneDigits = booking.phone.replace(/\D/g, "");
+
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+        alert("Please enter a valid WhatsApp number.");
+        return;
+      }
     }
     
     if (booking.pickup.length > 50) {
@@ -9689,7 +9738,8 @@ if (
   booking.businessRequestId = crypto.randomUUID();
   booking.businessRequestFingerprint = businessRequestFingerprint;
 }
-  
+ 
+  saveSharedPartnerDraft();
   booking.businessAmountsVerified = false;
   booking.businessTotalAmount = null;
   booking.businessCommissionAmount = null;
@@ -13286,6 +13336,274 @@ async function downloadGuestBookingPDF() {
       }
     }
   
+  const SHARED_WA_DRAFT = "nef_shared_partner_draft_v1";
+  let sharedDraftScope = "";
+  let sharedDraftActive = false;
+
+  function isSharedPartnerFlow() {
+    return booking.accessType === "business" &&
+      !booking.adminV4PartnerBooking &&
+      !booking.adminPrivatePartnerShortcut &&
+      Boolean(businessSessionToken);
+  }
+
+  function parseSharedWhatsApp() {
+    const select = document.getElementById("country-code");
+    const raw = document.getElementById("customer-phone").value.trim();
+    const flag = Array.from(select.options[select.selectedIndex]?.textContent || "")
+      .filter(c => c.codePointAt(0) >= 0x1F1E6 && c.codePointAt(0) <= 0x1F1FF);
+    const country = flag.map(c =>
+      String.fromCharCode(c.codePointAt(0) - 0x1F1E6 + 65)).join("");
+
+    if (!raw || !/^[+\d\s().-]+$/.test(raw) || country.length !== 2) return null;
+
+    try {
+      const phone = window.libphonenumber?.parsePhoneNumberFromString(
+        raw, { defaultCountry: country, extract: false });
+
+      return phone?.isValid() && !phone.ext &&
+        "+" + phone.countryCallingCode === select.value ? phone : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function updateSharedWhatsApp() {
+    const input = document.getElementById("customer-phone");
+    const verify = document.getElementById("shared-wa-verify");
+    const status = document.getElementById("shared-wa-status");
+    const enabled = isSharedPartnerFlow();
+
+    verify.hidden = !enabled;
+
+    const phone = enabled ? parseSharedWhatsApp() : null;
+    verify.disabled = !phone;
+
+    const active = enabled && Boolean(input.value.trim());
+
+    input.style.borderColor = active
+      ? (!window.libphonenumber ? "" : phone ? "#27844b" : "#b42318")
+      : "";
+
+    status.textContent = !active ? "" : !window.libphonenumber
+      ? "Number check temporarily unavailable."
+      : phone ? "Valid number format." : "Check the number and country code.";
+
+    status.style.color = phone ? "#27844b" : "#b42318";
+  }
+
+  async function makeSharedDraftScope() {
+    try {
+      const bytes = await crypto.subtle.digest("SHA-256",
+        new TextEncoder().encode(businessSessionToken));
+
+      return Array.from(new Uint8Array(bytes), x =>
+        x.toString(16).padStart(2, "0")).join("");
+    } catch {
+      return "";
+    }
+  }
+
+  function clearSharedPartnerDraft() {
+    sharedDraftActive = false;
+
+    try {
+      sessionStorage.removeItem(SHARED_WA_DRAFT);
+    } catch {}
+  }
+
+  function saveSharedPartnerDraft() {
+    if (!sharedDraftActive || !isSharedPartnerFlow() ||
+        !sharedDraftScope || !booking.tripId || booking.bookingCode) return false;
+
+    try {
+      sessionStorage.setItem(SHARED_WA_DRAFT, JSON.stringify({
+        scope: sharedDraftScope,
+        savedAt: Date.now(),
+        tripId: booking.tripId,
+        tour: booking.tour,
+        duration: booking.duration,
+        price: booking.pricePerPerson,
+        people: booking.people,
+        name: document.getElementById("customer-name").value,
+        prefixIndex: document.getElementById("country-code").selectedIndex,
+        phone: document.getElementById("customer-phone").value,
+        otherPickup: document.getElementById("pickup-other").checked,
+        pickup: document.getElementById("pickup-location").value,
+        requestId: booking.businessRequestId || null,
+        fingerprint: booking.businessRequestFingerprint || null
+      }));
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function verifySharedWhatsApp() {
+    if (!isSharedPartnerFlow()) return;
+
+    const phone = parseSharedWhatsApp();
+    if (!phone) return;
+
+    sharedDraftActive = true;
+
+    if (!saveSharedPartnerDraft()) {
+      alert("Unable to save the booking details. Please try again.");
+      return;
+    }
+
+    const message = "Hello! This is a quick WhatsApp check for your Nomad Escape Fuerteventura booking. Please reply to confirm that this is your number. Thank you!";
+
+    window.open(
+      "https://wa.me/" + phone.number.slice(1) +
+      "?text=" + encodeURIComponent(message),
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  function handleSharedDraftScreen(id) {
+    if (id === "screen-details" || id === "screen-review") {
+      updateSharedWhatsApp();
+      saveSharedPartnerDraft();
+    } else if (id !== "screen-business-loading") {
+      clearSharedPartnerDraft();
+    }
+  }
+
+  async function restoreSharedPartnerDraft() {
+    sharedDraftScope = await makeSharedDraftScope();
+
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(SHARED_WA_DRAFT) || "null");
+
+      if (!draft || !sharedDraftScope || draft.scope !== sharedDraftScope ||
+          Date.now() - draft.savedAt > 60 * 60 * 1000 ||
+          !Number.isInteger(draft.people) || draft.people < 1 || draft.people > 8) {
+        clearSharedPartnerDraft();
+        return false;
+      }
+
+      const { data, error } = await supabaseClient
+        .from("public_trip_availability")
+        .select("id, title, starts_at, ends_at, seats_available")
+        .eq("title", draft.tour)
+        .order("starts_at");
+
+      if (error) throw error;
+
+      const trip = (data || []).find(t => t.id === draft.tripId);
+
+      document.getElementById("customer-name").value = draft.name;
+      document.getElementById("country-code").selectedIndex = draft.prefixIndex;
+      document.getElementById("customer-phone").value = draft.phone;
+      document.getElementById("pickup-other").checked = draft.otherPickup;
+      document.getElementById("pickup-partner").checked = !draft.otherPickup;
+      document.getElementById("pickup-location").value = draft.pickup;
+
+      prepareBusinessPickup();
+
+      if (!trip || new Date(trip.starts_at) <= new Date() ||
+          !(Number(trip.seats_available) >= draft.people)) {
+        alert(draft.requestId
+          ? "The previous booking may already be confirmed. Contact Nomad Escape before creating another booking."
+          : "Your contact details were restored. Please choose an available departure again.");
+
+        return false;
+      }
+
+      const departure = new Date(trip.starts_at);
+
+      const dateOptions = {
+        timeZone: "Atlantic/Canary",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      };
+
+      const dateParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Atlantic/Canary",
+        day: "numeric",
+        month: "numeric",
+        year: "numeric"
+      }).formatToParts(departure);
+
+      const part = type => Number(dateParts.find(p => p.type === type).value);
+
+      Object.assign(booking, {
+        tour: trip.title,
+        tripId: trip.id,
+        duration: draft.duration,
+        pricePerPerson: draft.price,
+        people: draft.people,
+        tourTotal: draft.price * draft.people,
+        startsAt: trip.starts_at,
+        endsAt: trip.ends_at,
+        date: departure.toLocaleDateString("en-GB", dateOptions),
+        availableTrips: data,
+        seatsAvailable: Number(trip.seats_available),
+        unavailableDepartureId: null,
+        limitPeopleAfterInsufficient: false,
+        businessRequestId: draft.requestId,
+        businessRequestFingerprint: draft.fingerprint
+      });
+
+      calendarMonth = part("month") - 1;
+      calendarYear = part("year");
+
+      calendarWeekOffset = Math.max(0, Math.floor(
+        (Date.UTC(calendarYear, calendarMonth, part("day")) -
+        getCanaryCalendarToday().getTime()) / (7 * 86400000)));
+
+      document.getElementById("selected-date-text").textContent =
+        departure.toLocaleDateString("en-GB", {
+          ...dateOptions,
+          weekday: "long"
+        });
+
+      document.getElementById("people-count").textContent = booking.people;
+
+      updateDepartureSelection();
+      renderCalendar();
+
+      sharedDraftActive = true;
+
+      showScreen("screen-details");
+      return true;
+
+    } catch {
+      alert("Unable to restore the saved booking. Please try again.");
+      return false;
+    }
+  }
+
+  document.getElementById("screen-details").addEventListener("input", () => {
+    updateSharedWhatsApp();
+    saveSharedPartnerDraft();
+  });
+
+  document.getElementById("screen-details").addEventListener("change", () => {
+    updateSharedWhatsApp();
+    saveSharedPartnerDraft();
+  });
+
+  document.getElementById("screen-details").addEventListener("click", event => {
+    if (event.target.closest(".pickup-suggestion")) {
+      saveSharedPartnerDraft();
+    }
+  });
+
+  window.addEventListener("pageshow", () => {
+    try {
+      if (!location.hash && !location.search &&
+          document.getElementById("screen-access").classList.contains("active") &&
+          sessionStorage.getItem(SHARED_WA_DRAFT) &&
+          localStorage.getItem("nomad_business_session_token")) {
+        selectAccessType("business");
+      }
+    } catch {}
+  });
 </script>
 
 </body>
