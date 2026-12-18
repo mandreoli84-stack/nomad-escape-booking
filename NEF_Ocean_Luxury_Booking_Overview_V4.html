@@ -529,9 +529,39 @@ body {
       <label for="sharedManageBooking">
         Confirmed booking
       </label>
-      <select id="sharedManageBooking">
-        <option value="">Select a booking</option>
-      </select>
+      <div style="position:relative;display:flex;
+                  align-items:center;gap:6px;min-width:0;">
+
+        <select id="sharedManageBooking"
+          style="flex:1;width:0;min-width:0;
+                 text-overflow:ellipsis;">
+          <option value="">Select a booking</option>
+        </select>
+
+        <button id="sharedBookingInfo"
+          type="button"
+          aria-label="Show full booking details"
+          aria-expanded="false"
+          aria-controls="sharedBookingTooltip"
+          style="flex:0 0 28px;width:28px;height:34px;
+                 border:0;background:transparent;
+                 color:#246B80;font-size:21px;
+                 padding:0;"
+          disabled>ⓘ</button>
+
+        <div id="sharedBookingTooltip"
+          role="tooltip"
+          hidden
+          style="position:absolute;top:calc(100% + 6px);
+                 left:0;right:0;z-index:10;
+                 background:#246B80;color:white;
+                 border-radius:9px;padding:12px;
+                 font-size:12px;line-height:1.5;
+                 overflow-wrap:anywhere;
+                 box-shadow:0 5px 15px #082f3d33;">
+        </div>
+
+      </div>
     </div>
 
     <div class="field"
@@ -2296,6 +2326,12 @@ const dayButton = event.target.closest('[data-day-lock]');
        sharedManagePending = busy;
 
        sharedSelect.disabled = busy;
+       $('sharedBookingInfo').disabled =
+         busy || !sharedSelect.value;
+
+       if (busy) {
+         hideSharedTooltip();
+       }
        $('sharedManageDate').disabled = busy;
        $('sharedManageTime').disabled = busy;
        $('sharedManageMove').disabled =
@@ -2335,7 +2371,51 @@ const dayButton = event.target.closest('[data-day-lock]');
        }, '*');
      });
 
+     const sharedTooltip = $('sharedBookingTooltip');
+     const sharedInfo = $('sharedBookingInfo');
+
+     function hideSharedTooltip() {
+       sharedTooltip.hidden = true;
+       sharedInfo.setAttribute('aria-expanded', 'false');
+     }
+
+     function showSharedTooltip() {
+       if (!sharedSelect.value) return;
+
+       sharedTooltip.textContent =
+         sharedSelect.selectedOptions[0].textContent;
+
+       sharedTooltip.hidden = false;
+       sharedInfo.setAttribute('aria-expanded', 'true');
+     }
+
+     sharedSelect.addEventListener('mouseenter', () => {
+       if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+         showSharedTooltip();
+       }
+     });
+
+     sharedSelect.addEventListener('mouseleave', hideSharedTooltip);
+
+     sharedInfo.addEventListener('click', () => {
+       if (sharedTooltip.hidden) {
+         showSharedTooltip();
+       } else {
+         hideSharedTooltip();
+       }
+     });
+
+     sharedDialog.addEventListener('pointerdown', event => {
+       if (!event.target.closest('#sharedBookingInfo') &&
+           !event.target.closest('#sharedBookingTooltip')) {
+         hideSharedTooltip();
+       }
+     });
+
+     sharedDialog.addEventListener('close', hideSharedTooltip);
+
      sharedSelect.addEventListener('change', () => {
+       hideSharedTooltip();
        setSharedManageBusy(false);
      });
 
@@ -2414,9 +2494,9 @@ const dayButton = event.target.closest('[data-day-lock]');
                    ? 'GUEST'
                    : String(booking.booking_source || '').toUpperCase();
 
-             sharedSelect.add(new Option(
-               `${booking.customer_name} · ${booking.passengers} pax` +
-               ` · ${source} · ${booking.booking_code}`,
+              sharedSelect.add(new Option(
+               `${booking.booking_code} · ${booking.passengers} pax` +
+               ` · ${source} · ${booking.customer_name}`,
                booking.booking_id
              ));
            });
@@ -2442,8 +2522,28 @@ const dayButton = event.target.closest('[data-day-lock]');
        }
 
        if (!result.success) {
-         sharedStatus.textContent =
-           result.message || 'Operation failed.';
+         const messages = {
+           VEHICLE_SLOT_LOCKED: 'The selected departure is unavailable because the vehicle is locked.',
+           INSUFFICIENT_SEATS: 'Not enough seats available for this booking.',
+           TRIP_MANUALLY_CLOSED: 'The selected departure has been manually closed.',
+           SAME_DEPARTURE: 'Please select a different departure.',
+           PAST_DEPARTURE: 'Please select a future departure.',
+           TRIP_NOT_AVAILABLE: 'The selected departure is unavailable.',
+           DESTINATION_OPEN_FAILED: 'Unable to open the selected departure.',
+           BOOKING_ALREADY_STARTED: 'This booking has already started.',
+           PAYMENT_IN_PROGRESS: 'A payment is currently in progress.',
+           BOOKING_CHANGED: 'The booking has changed. Please reopen Manage Booking.'
+         };
+
+         const error = String(result.message || '');
+         const code = Object.keys(messages).find(key =>
+           error.includes(key)
+         );
+
+         sharedStatus.textContent = code
+           ? messages[code]
+           : error || 'Operation failed.';
+
          return;
        }
 
