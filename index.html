@@ -7171,14 +7171,16 @@ async function checkBusinessPassword() {
   }
 
   function showScreen(id) {
-    const liveGuestOnly =
-      booking.accessType === "guest" &&
-      booking.adminLiveGuest === true;
+    const liveSeatsOnly =
+      (booking.accessType === "guest" &&
+       booking.adminLiveGuest === true) ||
+      (booking.accessType === "business" &&
+       booking.adminV4PartnerBooking === true);
 
     ["tour-private-card", "tour-private-divider", "tour-back-button"]
       .forEach(elementId => {
         document.getElementById(elementId).style.display =
-          liveGuestOnly ? "none" : "";
+          liveSeatsOnly ? "none" : "";
       });
   const partnerLogoutButton =
     document.getElementById("partner-logout-button");
