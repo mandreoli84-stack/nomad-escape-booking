@@ -518,6 +518,68 @@ body {
   </div>
 </dialog>
 
+<dialog id="sharedManageDialog" class="info-dialog">
+  <div class="info-dialog-head">
+    <h3>MANAGE BOOKING · LIVE SEATS</h3>
+  </div>
+
+  <div class="info-dialog-body">
+
+    <div class="field">
+      <label for="sharedManageBooking">
+        Confirmed booking
+      </label>
+      <select id="sharedManageBooking">
+        <option value="">Select a booking</option>
+      </select>
+    </div>
+
+    <div class="field"
+         style="margin-top:18px;padding-right:20px;">
+      <label for="sharedManageDate">
+        New departure date
+      </label>
+      <input id="sharedManageDate" type="date"
+        style="display:block;max-width:100%;min-width:0;box-sizing:border-box;">
+    </div>
+
+    <div class="field"
+         style="margin-top:12px;padding-right:20px;">
+      <label for="sharedManageTime">
+        New departure time · Canary Islands
+      </label>
+      <input id="sharedManageTime" type="time" step="60"
+        style="display:block;max-width:100%;min-width:0;box-sizing:border-box;">
+    </div>
+
+    <p class="info-help">
+      MOVE BOOKING keeps the original tour, passengers,
+      booking code and payment details.
+    </p>
+
+    <p id="sharedManageStatus"
+       class="info-help" role="status"></p>
+
+    <div class="info-dialog-actions"
+         style="flex-direction:column;">
+      <button id="sharedManageMove" type="button" disabled>
+        MOVE BOOKING
+      </button>
+
+      <button id="sharedManageDelete" type="button"
+              style="background:#b94d55;" disabled>
+        DELETE BOOKING
+      </button>
+
+      <button id="sharedManageCancel" type="button"
+              style="background:#edf5f5;color:#246b80;">
+        CANCEL
+      </button>
+    </div>
+
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (() => {
@@ -983,24 +1045,34 @@ body {
         </div>
           <div class="slot-actions">
           <span>${time.hour}:${time.minute}</span>
-          <button class="mini-lock ${trip.availability_override === 'open' ? 'manual-close' : ''}"
-            data-manual-trip="${
-              trip.availability_override === 'open' ? 'close' : 'open'
-            }"
-            data-slot-date="${k}"
-            data-slot-name="${slot}"
-            data-trip-id="${escapeHtml(trip.trip_id || trip.id || '')}"
-            ${
-              k < canaryToday() ||
-              occupied > 0 ||
-              slotHasReservations(k, slot) ||
-              (trip.availability_override === 'open' &&
-               !(trip.trip_id || trip.id))
-                ? 'disabled'
-                : ''
-            }>
-            ${trip.availability_override === 'open' ? 'CLOSE' : 'OPEN'}
-          </button>
+          ${confirmed > 0 &&
+             Date.parse(trip.starts_at) > Date.now() &&
+             (trip.trip_id || trip.id) ? `
+             <button class="mini-lock"
+               style="background:#dff4f7;color:#246b80;border-color:#bddce3;"
+               data-shared-manage="${escapeHtml(trip.trip_id || trip.id)}">
+               MANAGE
+             </button>
+           ` : `
+             <button class="mini-lock ${trip.availability_override === 'open' ? 'manual-close' : ''}"
+               data-manual-trip="${
+                 trip.availability_override === 'open' ? 'close' : 'open'
+               }"
+               data-slot-date="${k}"
+               data-slot-name="${slot}"
+               data-trip-id="${escapeHtml(trip.trip_id || trip.id || '')}"
+               ${
+                 k < canaryToday() ||
+                 occupied > 0 ||
+                 slotHasReservations(k, slot) ||
+                 (trip.availability_override === 'open' &&
+                  !(trip.trip_id || trip.id))
+                   ? 'disabled'
+                   : ''
+               }>
+               ${trip.availability_override === 'open' ? 'CLOSE' : 'OPEN'}
+             </button>
+           `}
           <button class="mini-lock"
             data-slot-lock="lock"
             data-slot-date="${k}"
@@ -2212,6 +2284,183 @@ const dayButton = event.target.closest('[data-day-lock]');
      window.addEventListener("load", notifyCalendarHeight);
      window.addEventListener("resize", notifyCalendarHeight);
    
+     // LIVE SEATS — MANAGE BOOKING
+     let sharedManageTripId = null;
+     let sharedManagePending = false;
+
+     const sharedDialog = $('sharedManageDialog');
+     const sharedSelect = $('sharedManageBooking');
+     const sharedStatus = $('sharedManageStatus');
+
+     function setSharedManageBusy(busy) {
+       sharedManagePending = busy;
+
+       sharedSelect.disabled = busy;
+       $('sharedManageDate').disabled = busy;
+       $('sharedManageTime').disabled = busy;
+       $('sharedManageMove').disabled =
+         busy || !sharedSelect.value;
+       $('sharedManageDelete').disabled =
+         busy || !sharedSelect.value;
+       $('sharedManageCancel').disabled = busy;
+     }
+
+     $('weekGrid').addEventListener('click', event => {
+       const button = event.target.closest('[data-shared-manage]');
+
+       if (!button || button.disabled ||
+           sharedManagePending || sharedDialog.open ||
+           !loaded || loadError) return;
+
+       sharedManageTripId = button.dataset.sharedManage;
+
+       sharedSelect.replaceChildren(
+         new Option('Loading bookings...', '')
+       );
+
+       $('sharedManageDate').min = canaryToday();
+       $('sharedManageDate').max = addDays(canaryToday(), 20);
+       $('sharedManageDate').value = '';
+       $('sharedManageTime').value = '09:30';
+
+       sharedStatus.textContent = 'Loading confirmed bookings...';
+
+       setSharedManageBusy(true);
+       sharedDialog.showModal();
+
+       window.parent.postMessage({
+         type: 'NEF_V4_MANAGE_BOOKING',
+         action: 'load',
+         tripId: sharedManageTripId
+       }, '*');
+     });
+
+     sharedSelect.addEventListener('change', () => {
+       setSharedManageBusy(false);
+     });
+
+     $('sharedManageCancel').addEventListener('click', () => {
+       if (!sharedManagePending) sharedDialog.close();
+     });
+
+     sharedDialog.addEventListener('cancel', event => {
+       if (sharedManagePending) event.preventDefault();
+     });
+
+     sharedDialog.addEventListener('close', () => {
+       sharedManageTripId = null;
+     });
+
+     function submitSharedManage(action) {
+       if (sharedManagePending ||
+           !sharedManageTripId ||
+           !sharedSelect.value) return;
+
+       const newDate = $('sharedManageDate').value;
+       const newTime = $('sharedManageTime').value;
+
+       if (action === 'move' && (
+           !newDate ||
+           newDate < canaryToday() ||
+           newDate > addDays(canaryToday(), 20) ||
+           !newTime
+       )) {
+         sharedStatus.textContent =
+           'Select a valid new departure date and time.';
+         return;
+       }
+
+       setSharedManageBusy(true);
+       sharedStatus.textContent = 'Waiting for confirmation...';
+
+       window.parent.postMessage({
+         type: 'NEF_V4_MANAGE_BOOKING',
+         action,
+         tripId: sharedManageTripId,
+         bookingId: sharedSelect.value,
+         newDate,
+         newTime
+       }, '*');
+     }
+
+     $('sharedManageMove').addEventListener('click', () => {
+       submitSharedManage('move');
+     });
+
+     $('sharedManageDelete').addEventListener('click', () => {
+       submitSharedManage('delete');
+     });
+
+     window.addEventListener('message', event => {
+       if (event.source !== window.parent) return;
+
+       const result = event.data;
+
+       if (result?.type !== 'NEF_V4_MANAGE_BOOKING_RESULT' ||
+           !sharedManagePending ||
+           result.tripId !== sharedManageTripId) return;
+
+       if (result.action === 'load') {
+         sharedSelect.replaceChildren(
+           new Option('Select a booking', '')
+         );
+
+         if (result.success) {
+           (result.bookings || []).forEach(booking => {
+             const source =
+               booking.booking_source === 'business'
+                 ? 'PARTNER'
+                 : booking.booking_source === 'guest'
+                   ? 'GUEST'
+                   : String(booking.booking_source || '').toUpperCase();
+
+             sharedSelect.add(new Option(
+               `${booking.customer_name} · ${booking.passengers} pax` +
+               ` · ${source} · ${booking.booking_code}`,
+               booking.booking_id
+             ));
+           });
+
+           sharedStatus.textContent =
+             sharedSelect.options.length > 1
+               ? 'Select the booking you want to manage.'
+               : 'No confirmed bookings available.';
+         } else {
+           sharedStatus.textContent =
+             result.message || 'Unable to load bookings.';
+         }
+
+         setSharedManageBusy(false);
+         return;
+       }
+
+       setSharedManageBusy(false);
+
+       if (result.cancelled) {
+         sharedStatus.textContent = 'Operation cancelled.';
+         return;
+       }
+
+       if (!result.success) {
+         sharedStatus.textContent =
+           result.message || 'Operation failed.';
+         return;
+       }
+
+       sharedDialog.close();
+
+       requestRunning = false;
+       requestData();
+
+       alert(
+         result.result === 'BOOKING_MOVED'
+           ? 'BOOKING MOVED SUCCESSFULLY'
+           : result.result === 'BOOKING_CANCELLED'
+             ? 'BOOKING CANCELLED — SEATS RELEASED'
+             : 'BOOKING DELETED — SEATS RELEASED'
+       );
+     });
+
      render();
      requestData();
      notifyCalendarHeight();
