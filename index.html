@@ -1352,8 +1352,7 @@
           const flow = event.data.flow;
 
           if (flow === "live-guest") {
-            await selectAccessType("guest");
-            booking.adminLiveGuest = true;
+            await selectAccessType("guest", false, false, true);
             return;
           }
 
@@ -3962,11 +3961,11 @@
         <div class="tour-arrow">›</div>
       </div>
     </div>
-    <div style="margin:32px 0;">
+    <div id="tour-private-divider" style="margin:32px 0;">
       <div style="height:1px; background:#9aa5aa; width:100%;"></div>
     </div>
 
-    <div class="tour-card" onclick="openPrivateExperience()">
+    <div id="tour-private-card" class="tour-card" onclick="openPrivateExperience()">
       <div class="tour-photo private-photo"></div>
       <div class="tour-info">
         <div class="tour-title">Private Experience</div>
@@ -3979,6 +3978,7 @@
     style="justify-content:space-between;"
   >
     <button
+      id="tour-back-button"
       class="secondary"
       type="button"
       onclick="backFromTour()"
@@ -6633,8 +6633,9 @@ async function createAssistedBooking() {
     pickup: ""
   };
   
-  async function selectAccessType(type, forceBusinessLogin = false, privatePartnerShortcut = false) {
-    booking.adminLiveGuest = false;
+  async function selectAccessType(type, forceBusinessLogin = false, privatePartnerShortcut = false, liveGuestShortcut = false) {
+    booking.adminLiveGuest =
+      type === "guest" && liveGuestShortcut;
     booking.adminV4PartnerBooking = false;
     booking.adminPrivatePartnerShortcut =
       type === "business" && privatePartnerShortcut;
@@ -7170,6 +7171,15 @@ async function checkBusinessPassword() {
   }
 
   function showScreen(id) {
+    const liveGuestOnly =
+      booking.accessType === "guest" &&
+      booking.adminLiveGuest === true;
+
+    ["tour-private-card", "tour-private-divider", "tour-back-button"]
+      .forEach(elementId => {
+        document.getElementById(elementId).style.display =
+          liveGuestOnly ? "none" : "";
+      });
   const partnerLogoutButton =
     document.getElementById("partner-logout-button");
 
