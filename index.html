@@ -10040,13 +10040,13 @@ if (error) {
       booking.people + (booking.people === 1 ? " person" : " people");
 
     document.getElementById("confirmation-total").textContent =
-      "€" + Number(booking.tourTotal).toFixed(2);
+      "€" + Number(booking.tourTotal);
 
     document.getElementById("confirmation-deposit-label").textContent =
       "Deposit Paid";
 
     document.getElementById("confirmation-deposit").textContent =
-      "€" + Number(depositAmount).toFixed(2);
+      "€" + Number(depositAmount);
 
     document.getElementById("confirmation-balance").textContent =
       "€" + balanceAmount;
