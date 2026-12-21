@@ -4413,6 +4413,7 @@
              placeholder="Phone number">
 
       <button id="private-wa-verify"
+              onclick="verifyPrivatePartnerWhatsApp()"
               class="primary"
               type="button"
               style="flex:0 0 auto;padding:0 9px;min-height:42px;font-size:11px;white-space:nowrap;"
@@ -7004,7 +7005,8 @@ async function createAssistedBooking() {
 
       if (booking.adminPrivatePartnerShortcut) {
         openPrivateExperience();
-      } else if (!(await restoreSharedPartnerDraft())) {
+      } else if (!(await restorePrivatePartnerDraft()) &&
+                 !(await restoreSharedPartnerDraft())) {
         showScreen("screen-tour");
       }
       
@@ -7450,6 +7452,7 @@ async function checkBusinessPassword() {
   
   document.getElementById(id).classList.add("active");
     handleSharedDraftScreen(id);
+    handlePrivateDraftScreen(id);
 
     const appContainer = document.querySelector(".app");
 
@@ -8249,7 +8252,7 @@ async function checkBusinessPassword() {
     const active = enabled && Boolean(input.value.trim());
 
     verify.hidden = !enabled;
-    verify.disabled = true;
+    verify.disabled = !phone;
 
     input.style.borderColor = active
       ? (!window.libphonenumber ? "" : phone ? "#27844b" : "#b42318")
@@ -8275,6 +8278,10 @@ async function checkBusinessPassword() {
       "private-booking-phone"
     ).value.replace(/\D/g, "");
 
+    const parsedPhone = isSharedPartnerFlow()
+      ? parsePrivatePartnerWhatsApp()
+      : null;
+
     updatePrivatePartnerWhatsApp();
 
     const pickup = document.getElementById(
@@ -8288,17 +8295,23 @@ async function checkBusinessPassword() {
     const valid =
       name.length >= 2 &&
       name.length <= 40 &&
-      /^\+[1-9]\d{0,3}$/.test(prefix) &&
-      phone.length >= 6 &&
-      phone.length <= 15 &&
-      prefix.length + phone.length - 1 <= 15 &&
+      (isSharedPartnerFlow()
+        ? Boolean(parsedPhone)
+        : (
+          /^\+[1-9]\d{0,3}$/.test(prefix) &&
+          phone.length >= 6 &&
+          phone.length <= 15 &&
+          prefix.length + phone.length - 1 <= 15
+        )) &&
       pickup.length >= 3 &&
       people >= 1 &&
       people <= 8;
 
     if (valid) {
       booking.guestName = name;
-      booking.guestPhone = prefix + phone;
+      booking.guestPhone = isSharedPartnerFlow()
+        ? parsedPhone.number
+        : prefix + phone;
       booking.guestEmail = "";
       booking.pickupLocation = pickup;
       booking.people = people;
@@ -8314,7 +8327,9 @@ async function checkBusinessPassword() {
       "private-booking-details-continue"
     ).disabled = !valid;
 
-    return valid;
+    savePrivatePartnerDraft();
+
+    return valid;  
   }
 
   function initializePrivatePartnerDetails() {
@@ -8485,6 +8500,7 @@ async function checkBusinessPassword() {
       }
 
       booking.bookingCode = data.bookingCode;
+      clearPrivatePartnerDraft();
 
       const amounts = [
         data.totalAmount,
@@ -13409,6 +13425,146 @@ async function downloadGuestBookingPDF() {
       }
     }
   
+  const PRIVATE_WA_DRAFT = "nef_private_partner_draft_v1";
+  let privateDraftActive = false;
+
+  function clearPrivatePartnerDraft() {
+    privateDraftActive = false;
+    try {
+      sessionStorage.removeItem(PRIVATE_WA_DRAFT);
+    } catch {}
+  }
+
+  function savePrivatePartnerDraft() {
+    if (!privateDraftActive || !isSharedPartnerFlow() ||
+        !sharedDraftScope || !privatePartnerAuthorization) return false;
+
+    try {
+      sessionStorage.setItem(PRIVATE_WA_DRAFT, JSON.stringify({
+        scope: sharedDraftScope,
+        savedAt: Date.now(),
+        authorizationId: privatePartnerAuthorization.authorization_id,
+        startsAt: privatePartnerAuthorization.starts_at,
+        people: Number(document.getElementById("private-booking-people").textContent),
+        name: document.getElementById("private-booking-name").value,
+        prefixIndex: document.getElementById("private-booking-prefix").selectedIndex,
+        phone: document.getElementById("private-booking-phone").value,
+        pickup: document.getElementById("private-booking-pickup").value,
+        pickupMode: document.querySelector('input[name="private-pickup"]:checked')?.value
+      }));
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function verifyPrivatePartnerWhatsApp() {
+    if (!isSharedPartnerFlow()) return;
+
+    const phone = parsePrivatePartnerWhatsApp();
+    if (!phone) return;
+
+    privateDraftActive = true;
+
+    if (!savePrivatePartnerDraft()) {
+      alert("Unable to save the booking details. Please try again.");
+      return;
+    }
+
+    const message = "Hello! 👋 Just checking your WhatsApp number. 😊";
+
+    window.open(
+      "https://wa.me/" + phone.number.slice(1) +
+      "?text=" + encodeURIComponent(message),
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  async function restorePrivatePartnerDraft() {
+    sharedDraftScope = await makeSharedDraftScope();
+
+    try {
+      const draft = JSON.parse(
+        sessionStorage.getItem(PRIVATE_WA_DRAFT) || "null"
+      );
+
+      if (!draft || !sharedDraftScope ||
+          draft.scope !== sharedDraftScope ||
+          Date.now() - draft.savedAt > 60 * 60 * 1000 ||
+          !Number.isInteger(draft.people) ||
+          draft.people < 1 || draft.people > 8) {
+        clearPrivatePartnerDraft();
+        return false;
+      }
+
+      const token = businessSessionToken;
+
+      const { data, error } = await supabaseClient.rpc(
+        "partner_get_private_authorizations",
+        { p_token: token }
+      );
+
+      if (error) throw error;
+
+      if (token !== businessSessionToken || !isSharedPartnerFlow()) {
+        return false;
+      }
+
+      const authorization = (Array.isArray(data) ? data : [])
+        .find(item =>
+          item.authorization_id === draft.authorizationId &&
+          item.starts_at === draft.startsAt &&
+          [4, 8].includes(Number(item.duration_hours)) &&
+          Date.parse(item.starts_at) > Date.now()
+        );
+
+      if (!authorization) {
+        clearPrivatePartnerDraft();
+        alert("The saved Private Experience is no longer available.");
+        return false;
+      }
+
+      continueWithSelectedPrivateAuthorization(authorization);
+
+      document.getElementById("private-booking-name").value = draft.name;
+      document.getElementById("private-booking-prefix").selectedIndex = draft.prefixIndex;
+      document.getElementById("private-booking-phone").value = draft.phone;
+      document.getElementById("private-booking-people").textContent = String(draft.people);
+
+      const mode = draft.pickupMode === "default" && businessDefaultPickup.trim()
+        ? "default" : "other";
+
+      document.querySelectorAll('input[name="private-pickup"]').forEach(radio => {
+        radio.checked = radio.value === mode;
+      });
+
+      changePrivatePartnerPickup(mode);
+
+      if (mode === "other") {
+        document.getElementById("private-booking-pickup").value = draft.pickup;
+      }
+
+      privateDraftActive = true;
+      validatePrivatePartnerDetails();
+
+      return true;
+    } catch {
+      alert("Unable to restore the saved Private booking.");
+      return false;
+    }
+  }
+
+  function handlePrivateDraftScreen(id) {
+    if (id === "screen-private-partner-details" ||
+        id === "screen-private-partner-review") {
+      savePrivatePartnerDraft();
+    } else if (id !== "screen-business-loading") {
+      clearPrivatePartnerDraft();
+    }
+  }
+  
   const SHARED_WA_DRAFT = "nef_shared_partner_draft_v1";
   let sharedDraftScope = "";
   let sharedDraftActive = false;
@@ -13679,7 +13835,8 @@ async function downloadGuestBookingPDF() {
     try {
       if (!location.hash && !location.search &&
           document.getElementById("screen-access").classList.contains("active") &&
-          sessionStorage.getItem(SHARED_WA_DRAFT) &&
+          (sessionStorage.getItem(SHARED_WA_DRAFT) ||
+           sessionStorage.getItem("nef_private_partner_draft_v1")) &&
           localStorage.getItem("nomad_business_session_token")) {
         selectAccessType("business");
       }
