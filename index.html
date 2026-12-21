@@ -5624,6 +5624,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.12.31/bundle/libphonenumber-max.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   
 <script>
 
@@ -7454,6 +7455,22 @@ async function checkBusinessPassword() {
     handleSharedDraftScreen(id);
     handlePrivateDraftScreen(id);
 
+    if (id === "screen-confirmation" && isSharedPartnerFlow()) {
+      clearSharedPartnerDraft();
+      clearPrivatePartnerDraft();
+
+      [
+        "customer-name",
+        "customer-phone",
+        "pickup-location",
+        "private-booking-name",
+        "private-booking-phone",
+        "private-booking-pickup"
+      ].forEach(fieldId => {
+        document.getElementById(fieldId).value = "";
+      });
+    }
+
     const appContainer = document.querySelector(".app");
 
     if (appContainer) {
@@ -8156,6 +8173,10 @@ async function checkBusinessPassword() {
     confirmButton.disabled = false;
     confirmButton.textContent = "CONFIRM BOOKING";
   }
+
+  document.getElementById("private-booking-name").value = "";
+  document.getElementById("private-booking-phone").value = "";
+  document.getElementById("private-booking-pickup").value = "";
 
   initializePrivatePartnerDetails();
   showScreen("screen-private-partner-details");
