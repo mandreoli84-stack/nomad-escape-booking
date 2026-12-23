@@ -13495,12 +13495,9 @@ async function downloadGuestBookingPDF() {
 
     const message = "Hello! 👋 Just checking your WhatsApp number. 😊";
 
-    window.open(
+    window.location.href =
       "https://wa.me/" + phone.number.slice(1) +
-      "?text=" + encodeURIComponent(message),
-      "_blank",
-      "noopener,noreferrer"
-    );
+      "?text=" + encodeURIComponent(message);
   }
 
   async function restorePrivatePartnerDraft() {
@@ -13713,12 +13710,9 @@ async function downloadGuestBookingPDF() {
 
     const message = "Hello! 👋 Just checking your WhatsApp number. 😊";
 
-    window.open(
+    window.location.href =
       "https://wa.me/" + phone.number.slice(1) +
-      "?text=" + encodeURIComponent(message),
-      "_blank",
-      "noopener,noreferrer"
-    );
+      "?text=" + encodeURIComponent(message);
   }
 
   function handleSharedDraftScreen(id) {
