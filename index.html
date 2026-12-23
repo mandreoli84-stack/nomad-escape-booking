@@ -10393,16 +10393,9 @@ async function downloadGuestBookingPDF() {
   const depositAmount = booking.businessCommissionAmount;
 
   const safe = escapeReceiptHTML;
-  const receiptWindow = window.open("", "_blank");
-
-  if (!receiptWindow) {
-    alert("Please allow pop-ups to download your receipt.");
-    return;
-  }
-    
-  shareBusinessReceipt(receiptWindow, false, true).catch(error => {
+  shareBusinessReceipt(null, false, true).catch(error => {
     console.error("Partner receipt preview failed:", error);
-    receiptWindow.alert("Unable to open the receipt preview.");
+    alert("Unable to open the receipt preview.");
   });
   return;
   receiptWindow.document.write(`
@@ -10878,187 +10871,70 @@ async function downloadGuestBookingPDF() {
         
     if (previewOnly) {
       const pdfBlob = doc.output("blob");
-      const pdfUrl = receiptWindow.URL.createObjectURL(pdfBlob);
+      const pdfFile = new File([pdfBlob], filename, {
+        type: "application/pdf"
+      });
 
-      receiptWindow.document.open();
-      receiptWindow.document.write(`
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-          <meta charset="UTF-8">
-          <meta name="viewport"
-                content="width=device-width, initial-scale=1">
-          <title>Partner Booking Receipt</title>
-          <style>
-            * {
-              box-sizing: border-box;
-            }
+      document.getElementById("nef-receipt-preview")?.remove();
 
-            html, body {
-              margin: 0;
-              padding: 0;
-              background: #f2eee6;
-              font-family: Arial, sans-serif;
-            }
+      const preview = document.createElement("div");
+      preview.id = "nef-receipt-preview";
+      preview.style.cssText =
+        "position:fixed;inset:0;z-index:99999;" +
+        "background:#f2eee6;overflow:auto;";
 
-            .sheet {
-              position: relative;
-              width: 100%;
-              max-width: 595px;
-              margin: 0 auto;
-              background: white;
-            }
+      const sheet = document.createElement("div");
+      sheet.style.cssText =
+        "width:100%;max-width:595px;margin:auto;" +
+        "background:white;";
 
-            #pdf-pages canvas {
-              display: block;
-              width: 100%;
-              height: auto;
-            }
+      const pages = document.createElement("div");
 
-            #pdf-frame {
-              display: block;
-              width: 100%;
-              height: 842px;
-              border: 0;
-            }
+      const status = document.createElement("p");
+      status.style.cssText =
+        "padding:20px;text-align:center;color:#728093;";
+      status.textContent = "Loading receipt...";
 
-            .actions {
-              position: absolute;
-              bottom: 12px;
-              left: 50%;
-              transform: translateX(-50%);
-              z-index: 20;
-              display: flex;
-              gap: 8px;
-              width: calc(100% - 36px);
-              max-width: 480px;
-              padding: 8px;
-              border-radius: 10px;
-              background: rgba(255,255,255,0.96);
-              box-shadow: 0 2px 12px rgba(0,0,0,0.10);
-            }
+      const actions = document.createElement("div");
+      actions.style.cssText =
+        "display:flex;gap:10px;padding:12px;" +
+        "background:white;";
 
-            .actions button {
-              flex: 1;
-              min-width: 0;
-              min-height: 44px;
-              padding: 10px 4px;
-              border: 0;
-              border-radius: 7px;
-              background: #246b80;
-              color: white;
-              font-size: 12px;
-              font-weight: bold;
-              cursor: pointer;
-              touch-action: manipulation;
-            }
+      const back = document.createElement("button");
+      back.className = "secondary";
+      back.textContent = "BACK";
+      back.onclick = () => preview.remove();
 
-            .actions button:active {
-              opacity: 0.8;
-            }
+      const share = document.createElement("button");
+      share.className = "primary";
+      share.textContent = "SHARE";
+      share.style.background = "#246b80";
 
-            @media (max-width: 600px) {
-              .actions {
-                width: calc(100% - 20px);
-                gap: 5px;
-                padding: 6px;
-                bottom: 8px;
-              }
-
-              .actions button {
-                font-size: 11px;
-                min-height: 42px;
-              }
-
-              #pdf-frame {
-                height: 141vw;
-              }
-            }
-          </style>
-        </head>
-        <body>
-          <main class="sheet">
-            <div id="pdf-pages"></div>
-            <iframe id="pdf-frame"
-                    title="Partner receipt PDF"></iframe>
-
-            <div class="actions">
-              <button id="receipt-share">SHARE</button>
-            </div>
-          </main>
-        </body>
-        </html>
-      `);
-      receiptWindow.document.close();
-
-      const getButton = id =>
-        receiptWindow.document.getElementById(id);
-
-      getButton("receipt-share").onclick = async () => {
-        const nav = receiptWindow.navigator;
-
-        const pdfFile = new File(
-          [pdfBlob],
-          filename,
-          { type: "application/pdf" }
-        );
-
-        const isIOS =
-          /iPad|iPhone|iPod/.test(nav.userAgent) ||
-          (nav.platform === "MacIntel" &&
-           nav.maxTouchPoints > 1);
-
-        if (
-          typeof nav.share === "function" &&
-          (!nav.canShare ||
-           nav.canShare({ files: [pdfFile] }))
-        ) {
-          try {
-            await nav.share({
+      share.onclick = async () => {
+        try {
+          if (
+            navigator.share &&
+            (!navigator.canShare ||
+             navigator.canShare({ files: [pdfFile] }))
+          ) {
+            await navigator.share({
               files: [pdfFile],
               title: "Nomad Escape Booking Receipt"
             });
             return;
-          } catch (error) {
-            if (error.name === "AbortError") return;
-            console.warn("Native PDF sharing failed:", error);
           }
+        } catch (error) {
+          if (error.name === "AbortError") return;
+          console.warn("PDF sharing failed:", error);
         }
 
-        if (isIOS) {
-          receiptWindow.location.href = pdfUrl;
-          return;
-        }
+        doc.save(filename);
+      };
 
-        const downloadUrl =
-          receiptWindow.URL.createObjectURL(pdfBlob);
-
-        const link =
-          receiptWindow.document.createElement("a");
-
-        link.href = downloadUrl;
-        link.download = filename;
-        link.style.display = "none";
-
-        receiptWindow.document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        receiptWindow.setTimeout(() => {
-          receiptWindow.URL.revokeObjectURL(downloadUrl);
-        }, 60000);
-      }
-
-      const frame =
-        receiptWindow.document.getElementById("pdf-frame");
-
-      frame.src = pdfUrl + "#toolbar=0&navpanes=0";
-
-      receiptWindow.addEventListener(
-        "pagehide",
-        () => receiptWindow.URL.revokeObjectURL(pdfUrl),
-        { once: true }
-      );
+      actions.append(back, share);
+      sheet.append(status, pages, actions);
+      preview.appendChild(sheet);
+      document.body.appendChild(preview);
 
       try {
         if (!window.pdfjsLib) {
@@ -11080,41 +10956,40 @@ async function downloadGuestBookingPDF() {
         const bytes = await pdfBlob.arrayBuffer();
 
         const pdf = await window.pdfjsLib.getDocument({
-          data: new Uint8Array(bytes)
+          data: new Uint8Array(bytes),
+          isEvalSupported: false
         }).promise;
 
-        const pagesContainer =
-          receiptWindow.document.getElementById("pdf-pages");
+        try {
+          for (let n = 1; n <= pdf.numPages; n++) {
+            if (!preview.isConnected) break;
 
-        for (
-          let pageNumber = 1;
-          pageNumber <= pdf.numPages;
-          pageNumber++
-        ) {
-          const page = await pdf.getPage(pageNumber);
-          const viewport = page.getViewport({ scale: 2 });
+            const page = await pdf.getPage(n);
+            const viewport = page.getViewport({ scale: 2 });
+            const canvas = document.createElement("canvas");
 
-          const canvas =
-            receiptWindow.document.createElement("canvas");
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            canvas.style.cssText =
+              "display:block;width:100%;height:auto;";
 
-          canvas.width = Math.ceil(viewport.width);
-          canvas.height = Math.ceil(viewport.height);
+            await page.render({
+              canvasContext: canvas.getContext("2d"),
+              viewport
+            }).promise;
 
-          await page.render({
-            canvasContext: canvas.getContext("2d"),
-            viewport
-          }).promise;
+            pages.appendChild(canvas);
+          }
 
-          pagesContainer.appendChild(canvas);
+          status.remove();
+        } finally {
+          await pdf.destroy();
         }
 
-        frame.style.display = "none";
-
       } catch (error) {
-        console.warn(
-          "PDF.js unavailable; using browser PDF viewer:",
-          error
-        );
+        console.error("Receipt preview failed:", error);
+        status.textContent =
+          "Preview unavailable. You can still share your PDF.";
       }
 
       return;
