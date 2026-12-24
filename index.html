@@ -1241,6 +1241,15 @@
           if (!activeScreen?.classList.contains("active")) return;
 
           const { action, slotDate, slotName } = event.data;
+          const tripId = event.data.tripId ?? null;
+
+          if (
+            tripId !== null &&
+            (
+              typeof tripId !== "string" ||
+              !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(tripId)
+            )
+          ) return;
 
           const validDate =
             typeof slotDate === "string" &&
@@ -1270,6 +1279,7 @@
               action,
               slotDate,
               slotName,
+              tripId,
               ...result
             }, "*");
           };
@@ -1289,15 +1299,21 @@
               throw new Error("Admin access denied");
             }
 
-            const notesTable =
-              supabaseClient.from("admin_calendar_notes");
+            const notesTable = supabaseClient.from(
+              tripId ? "admin_trip_notes" : "admin_calendar_notes"
+            );
+
+            const filterNotes = query =>
+              tripId
+                ? query.eq("trip_id", tripId)
+                : query
+                    .eq("slot_date", slotDate)
+                    .eq("slot_name", slotName);
 
             if (action === "load") {
-              const { data, error } = await notesTable
-                .select("note_text")
-                .eq("slot_date", slotDate)
-                .eq("slot_name", slotName)
-                .maybeSingle();
+              const { data, error } = await filterNotes(
+                notesTable.select("note_text")
+              ).maybeSingle();
 
               if (error) throw error;
 
@@ -1318,12 +1334,22 @@
               }
 
               const { error } = await notesTable.upsert(
+                tripId
+                  ? {
+                      trip_id: tripId,
+                      note_text: noteText,
+                      updated_at: new Date().toISOString()
+                    }
+                  : {
+                      slot_date: slotDate,
+                      slot_name: slotName,
+                      note_text: noteText
+                    },
                 {
-                  slot_date: slotDate,
-                  slot_name: slotName,
-                  note_text: noteText
-                },
-                { onConflict: "slot_date,slot_name" }
+                  onConflict: tripId
+                    ? "trip_id"
+                    : "slot_date,slot_name"
+                }
               );
 
               if (error) throw error;
@@ -1334,10 +1360,9 @@
               });
 
             } else if (action === "delete") {
-              const { error } = await notesTable
-                .delete()
-                .eq("slot_date", slotDate)
-                .eq("slot_name", slotName);
+              const { error } = await filterNotes(
+                notesTable.delete()
+              );
 
               if (error) throw error;
 
@@ -2717,7 +2742,7 @@
               )
               .eq("trip_id", tripId)
               .eq("service_type", "shared")
-              .eq("status", "confirmed");
+              .in("status", ["confirmed", "completed"]);
 
             if (action !== "load") {
               if (!validId(bookingId)) {
