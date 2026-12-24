@@ -1080,7 +1080,8 @@ body {
              (trip.trip_id || trip.id) ? `
              <button class="mini-lock"
                style="background:#dff4f7;color:#246b80;border-color:#bddce3;"
-               data-shared-manage="${escapeHtml(trip.trip_id || trip.id)}">
+               data-shared-manage="${escapeHtml(trip.trip_id || trip.id)}"
+               data-departure-date="${k}">
                MANAGE
              </button>
            ` : `
@@ -2356,7 +2357,7 @@ const dayButton = event.target.closest('[data-day-lock]');
 
        $('sharedManageDate').min = canaryToday();
        $('sharedManageDate').max = addDays(canaryToday(), 20);
-       $('sharedManageDate').value = '';
+       $('sharedManageDate').value = button.dataset.departureDate;
        $('sharedManageTime').value = '09:30';
 
        sharedStatus.textContent = 'Loading confirmed bookings...';
@@ -2523,6 +2524,7 @@ const dayButton = event.target.closest('[data-day-lock]');
 
        if (!result.success) {
          const messages = {
+           SOTAVENTO_NIGHT_NOT_ALLOWED: 'Sotavento Experience cannot depart at or after 17:00.',
            VEHICLE_SLOT_LOCKED: 'The selected departure is unavailable because the vehicle is locked.',
            INSUFFICIENT_SEATS: 'Not enough seats available for this booking.',
            TRIP_MANUALLY_CLOSED: 'The selected departure has been manually closed.',
