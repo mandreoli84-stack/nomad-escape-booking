@@ -455,7 +455,7 @@ body {
 
 <dialog id="privateUnlockDialog" class="info-dialog">
   <div class="info-dialog-head">
-    <h3>PRIVATE GUEST</h3>
+    <h3 id="privateUnlockTitle">PRIVATE GUEST</h3>
     
     <button type="button"
       onclick="document.getElementById('privateUnlockCancel').click()">
@@ -465,7 +465,7 @@ body {
   </div>
 
   <div class="info-dialog-body">
-    <p>Select an action for this Private Guest.</p>
+    <p id="privateUnlockDescription">Select an action for this Private Guest.</p>
 
     <div class="info-dialog-actions"
       style="flex-direction:column">
@@ -864,7 +864,21 @@ body {
 
     return dots.join('');
   }
-    
+   
+  function isConfirmedPrivate(auth) {
+    if (!auth?.booking_id || auth.status !== 'booked') {
+      return false;
+    }
+
+    if (auth.partner_name === 'GUEST') {
+      return ['confirmed', 'completed'].includes(
+        auth.guest_booking_status
+      );
+    }
+
+    return true;
+  }
+
    function slotHtml(k, slot) {
      const list = getTrips(k, slot);
      const continuing = getContinuingTrips(k, slot);
@@ -988,11 +1002,21 @@ body {
           ` : ''}
 
           <button class="mini-lock locked"
-             data-slot-lock="${slotLock.private_authorization_id ? 'private-unlock' : 'unlock'}"
+             data-slot-lock="${
+               isConfirmedPrivate(privateAuthorization)
+                 ? 'private-manage'
+                 : slotLock.private_authorization_id
+                   ? 'private-unlock'
+                   : 'unlock'
+             }"
              data-slot-date="${k}"
              data-slot-name="${slot}"
-             ${k < todayKey ? 'disabled' : ''}>
-             🔒 UNLOCK
+             ${k < todayKey &&
+               !isConfirmedPrivate(privateAuthorization)
+                 ? 'disabled' : ''}>
+             ${isConfirmedPrivate(privateAuthorization)
+               ? 'MANAGE'
+               : '🔒 UNLOCK'}
            </button>
            ${!slotLock?.private_authorization_id ? `
              <button class="mini-lock"
@@ -1580,11 +1604,15 @@ body {
 
     window.parent.postMessage({
       type: 'NEF_V4_SLOT_LOCK',
-      action: 'private-unlock',
+      action: selection.confirmed
+        ? 'private-delete'
+        : 'private-unlock',
       slotDate: selection.slotDate,
       slotName: selection.slotName,
       authorizationId: selection.authorizationId,
-      privateType: 'guest',
+      privateType: auth?.partner_name === 'GUEST'
+        ? 'guest'
+        : 'partner',
       privateBooked: Boolean(auth?.booking_id)
     }, '*');
   });
@@ -1956,13 +1984,12 @@ const dayButton = event.target.closest('[data-day-lock]');
     const slotDate = button.dataset.slotDate;
     const slotName = button.dataset.slotName;
 
-    if (!['lock', 'unlock', 'private-unlock'].includes(action)) return;
+    if (!['lock', 'unlock', 'private-unlock', 'private-manage'].includes(action)) return;
     if (!['morning', 'arvo', 'night'].includes(slotName)) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '')) return;
-    if (slotDate < canaryToday()) return;
+    if (slotDate < canaryToday() && action !== 'private-manage') return;
 
-    
-    if (action === 'private-unlock') {
+    if (['private-unlock', 'private-manage'].includes(action)) {
       const selectedLock = manualLocks.find(item =>
         item.slot_date === slotDate &&
         item.slot_name === slotName
@@ -1973,12 +2000,34 @@ const dayButton = event.target.closest('[data-day-lock]');
           selectedLock?.private_authorization_id
       );
 
-      if (auth?.partner_name === 'GUEST') {
+      if (!auth) return;
+
+      const confirmed = isConfirmedPrivate(auth);
+
+      if (confirmed || auth.partner_name === 'GUEST') {
         privateUnlockSelection = {
           authorizationId: auth.authorization_id,
           slotDate,
-          slotName
+          slotName,
+          confirmed
         };
+
+        $('privateUnlockTitle').textContent = confirmed
+          ? 'MANAGE BOOKING · PRIVATE'
+          : 'PRIVATE GUEST';
+
+        $('privateUnlockDescription').textContent = confirmed
+          ? 'Select an action for this confirmed Private booking.'
+          : 'Select an action for this Private Guest.';
+
+        $('privateUnlockMove').style.display =
+          auth.partner_name === 'GUEST' &&
+          slotDate >= canaryToday() ? '' : 'none';
+
+        $('privateUnlockRelease').textContent = confirmed
+          ? 'DELETE BOOKING'
+          : 'RELEASE VEHICLE';
+
         $('privateUnlockDialog').showModal();
         return;
       }
@@ -2099,11 +2148,15 @@ const dayButton = event.target.closest('[data-day-lock]');
       return;
     }
 
-    if (event.data.result === 'PRIVATE_BOOKING_DELETED') {
+    if (event.data.result === 'PRIVATE_BOOKING_CANCELLED') {
       alert(
         'PRIVATE BOOKING DELETED\n\n' +
-        'The VP booking and its associated private authorization ' +
-        'have been permanently deleted.'
+        'The booking has been cancelled and the vehicle released.'
+      );
+    } else if (event.data.result === 'PRIVATE_BOOKING_DELETED') {
+      alert(
+        'PRIVATE BOOKING DELETED\n\n' +
+        'The booking and its associated authorization have been deleted.'
       );
     }
 
