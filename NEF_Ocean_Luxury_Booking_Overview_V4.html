@@ -1052,6 +1052,16 @@ body {
       const full = free === 0;
 
       return `<div class="slot ${full ? 'smart-closed' : ''}">
+        ${(trip.trip_id || trip.id) ? `
+          <button type="button"
+            class="private-info-icon"
+            data-slot-info="open"
+            data-slot-date="${k}"
+            data-slot-name="${slot}"
+            data-trip-id="${escapeHtml(trip.trip_id || trip.id)}"
+            aria-label="Live Seats notes"
+            title="Live Seats notes">ⓘ</button>
+        ` : ''}
         <span class="state ${
            trip.availability_override === 'open' && k >= todayKey
              ? 'manual-on'
@@ -1076,7 +1086,6 @@ body {
           <div class="slot-actions">
           <span>${time.hour}:${time.minute}</span>
           ${confirmed > 0 &&
-             Date.parse(trip.starts_at) > Date.now() &&
              (trip.trip_id || trip.id) ? `
              <button class="mini-lock"
                style="background:#dff4f7;color:#246b80;border-color:#bddce3;"
@@ -1144,7 +1153,7 @@ body {
         year: 'numeric'
       })}`;
 
-    $('prevWeek').disabled = addDays(weekStart, -7) < monday(minKey);
+    $('prevWeek').disabled = false;
     $('nextWeek').disabled = addDays(weekStart, 7) > maxKey;
 
     let html = '';
@@ -1426,6 +1435,7 @@ body {
       action,
       slotDate: infoSelection.slotDate,
       slotName: infoSelection.slotName,
+      tripId: infoSelection.tripId,
       ...(action === 'save' ? { noteText } : {})
     }, '*');
   }
@@ -1457,7 +1467,8 @@ body {
 
     if (
       result.slotDate !== infoSelection.slotDate ||
-      result.slotName !== infoSelection.slotName
+      result.slotName !== infoSelection.slotName ||
+      (result.tripId || null) !== infoSelection.tripId
     ) return;
 
     infoPending = false;
@@ -1741,7 +1752,8 @@ body {
 
       infoSelection = {
         slotDate,
-        slotName: sharedH8 ? 'morning' : slotName
+        slotName: sharedH8 ? 'morning' : slotName,
+        tripId: infoButton.dataset.tripId || null
       };
       infoLoaded = false;
 
@@ -2362,7 +2374,7 @@ const dayButton = event.target.closest('[data-day-lock]');
          new Option('Loading bookings...', '')
        );
 
-       $('sharedManageDate').min = canaryToday();
+       $('sharedManageDate').removeAttribute('min');
        $('sharedManageDate').max = addDays(canaryToday(), 20);
        $('sharedManageDate').value = button.dataset.departureDate;
        $('sharedManageTime').value = '09:30';
@@ -2449,7 +2461,6 @@ const dayButton = event.target.closest('[data-day-lock]');
 
        if (action === 'move' && (
            !newDate ||
-           newDate < canaryToday() ||
            newDate > addDays(canaryToday(), 20) ||
            !newTime
        )) {
