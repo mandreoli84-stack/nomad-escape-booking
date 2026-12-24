@@ -1288,16 +1288,23 @@ body {
 
     requestRunning = true;
 
-    const fromDate = weekStart < canaryToday()
-      ? weekStart
-      : canaryToday();
-
+    const today = canaryToday();
     const calendarEnd = addDays(weekStart, 8);
-    const moveEnd = addDays(canaryToday(), 22);
+    const moveEnd = addDays(today, 22);
+
+    const historicalWeek = addDays(weekStart, 6) < today;
+    const distantWeek = weekStart >= moveEnd;
+
+    const fromDate = historicalWeek || distantWeek
+      ? weekStart
+      : weekStart < today ? weekStart : today;
+
+    const endDate = historicalWeek || distantWeek
+      ? calendarEnd
+      : calendarEnd > moveEnd ? calendarEnd : moveEnd;
 
     const from = addDays(fromDate, -1) + 'T00:00:00Z';
-    const to = (calendarEnd > moveEnd ? calendarEnd : moveEnd)
-      + 'T00:00:00Z';
+    const to = endDate + 'T00:00:00Z';
 
     window.parent.postMessage({
       type: 'NEF_V4_REQUEST_DATA',
