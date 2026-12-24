@@ -2951,7 +2951,33 @@
           if (slotsResult.error) throw slotsResult.error;
           if (locksResult.error) throw locksResult.error;
           if (privateResult.error) throw privateResult.error;
-          if (operationalResult.error) throw operationalResult.error;
+          const tripIds = (seatsResult.data || [])
+            .map(row => row.trip_id)
+            .filter(Boolean);
+
+          const [
+            tripNotesResult,
+            calendarNotesResult
+          ] = await Promise.all([
+            tripIds.length
+              ? supabaseClient
+                  .from("admin_trip_notes")
+                  .select("trip_id,note_text")
+                  .in("trip_id", tripIds)
+              : Promise.resolve({ data: [], error: null }),
+
+            supabaseClient
+              .from("admin_calendar_notes")
+              .select("slot_date,slot_name,note_text")
+              .gte("slot_date", lockFrom)
+              .lte("slot_date", lockTo)
+          ]);
+
+          if (tripNotesResult.error)
+            throw tripNotesResult.error;
+
+          if (calendarNotesResult.error)
+            throw calendarNotesResult.error;
           const privateAuthorizationsWithStatus = await Promise.all(
             (privateResult.data || []).map(async authorization => {
               if (
@@ -2985,7 +3011,13 @@
               slotDetails: slotsResult.data || [],
               manualLocks: locksResult.data || [],
               privateAuthorizations: privateAuthorizationsWithStatus,
-              privateOperationalTimes: operationalResult.data || []
+              privateOperationalTimes: operationalResult.data || [],
+              tripNoteIds: (tripNotesResult.data || [])
+                .filter(row => (row.note_text || "").trim())
+                .map(row => row.trip_id),
+              calendarNoteKeys: (calendarNotesResult.data || [])
+                .filter(row => (row.note_text || "").trim())
+                .map(row => `${row.slot_date}:${row.slot_name}`)
             }, "*");
           }
     
