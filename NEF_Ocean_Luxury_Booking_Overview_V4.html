@@ -298,6 +298,15 @@
   background: #E5F5F3;
 }
 
+.week-grid .private-info-icon.has-note {
+  color: #DFFF00;
+  text-shadow:
+    -0.5px -0.5px 0 #173B49,
+     0.5px -0.5px 0 #173B49,
+    -0.5px  0.5px 0 #173B49,
+     0.5px  0.5px 0 #173B49;
+}
+
 .week-grid .private-clock-icon {
   position: absolute;
   top: 36px;
@@ -668,6 +677,8 @@ body {
   let manualLocks = [];
   let privateAuthorizations = [];
   let privateOperationalTimes = [];
+  let tripNoteIds = new Set();
+  let calendarNoteKeys = new Set();
   let loaded = false;
   let requestRunning = false;
   let lastUpdate = null;
@@ -887,7 +898,24 @@ body {
       return `<div class="slot manual-slot">
         ${slotLock.private_authorization_id ? `
           <button type="button"
-            class="private-info-icon"
+            class="private-info-icon ${
+              calendarNoteKeys.has(`${k}:${slot}`) ||
+              (
+                privateAuthorization?.duration_hours === 8 &&
+                manualLocks.some(item =>
+                  item.slot_date === k &&
+                  item.slot_name === 'morning' &&
+                  item.private_authorization_id === slotLock.private_authorization_id
+                ) &&
+                manualLocks.some(item =>
+                  item.slot_date === k &&
+                  item.slot_name === 'arvo' &&
+                  item.private_authorization_id === slotLock.private_authorization_id
+                ) &&
+                calendarNoteKeys.has(`${k}:morning`)
+              )
+                ? 'has-note' : ''
+            }"
             data-slot-info="open"
             data-slot-date="${k}"
             data-slot-name="${slot}"
@@ -1054,7 +1082,7 @@ body {
       return `<div class="slot ${full ? 'smart-closed' : ''}">
         ${(trip.trip_id || trip.id) ? `
           <button type="button"
-            class="private-info-icon"
+            class="private-info-icon ${tripNoteIds.has(trip.trip_id || trip.id) ? 'has-note' : ''}"
             data-slot-info="open"
             data-slot-date="${k}"
             data-slot-name="${slot}"
@@ -1477,6 +1505,22 @@ body {
       setInfoState(result.message || 'Operation failed.');
       return;
     }
+    
+    const hasNote = Boolean((result.noteText || '').trim());
+    const noteSet = result.tripId
+      ? tripNoteIds
+      : calendarNoteKeys;
+
+    const noteKey = result.tripId ||
+      `${result.slotDate}:${result.slotName}`;
+
+    if (hasNote) {
+      noteSet.add(noteKey);
+    } else {
+      noteSet.delete(noteKey);
+    }
+
+    render();
 
     if (result.action === 'load') {
       infoLoaded = true;
@@ -2139,6 +2183,8 @@ const dayButton = event.target.closest('[data-day-lock]');
     if (event.source !== window.parent) return;
 
     if (event.data?.type === 'NEF_V4_REAL_DATA') {
+      tripNoteIds = new Set(event.data.tripNoteIds || []);
+      calendarNoteKeys = new Set(event.data.calendarNoteKeys || []);
       trips = Array.isArray(event.data.trips) ? event.data.trips : [];
       slotDetails = Array.isArray(event.data.slotDetails)
         ? event.data.slotDetails
