@@ -385,7 +385,7 @@ body {
   </div>
 </section>
 
-<section class="metrics" aria-label="Booking summary"><div class="card metric"><div><small>Monthly Confirmed Seats</small><strong id="mOpen">0</strong></div><span class="symbol">◉</span></div><div class="card metric"><div><small>Confirmed seats</small><strong id="mConfirmed">0</strong></div><span class="symbol">●</span></div><div class="card metric"><div><small>Pending + held</small><strong id="mReserved">0</strong></div><span class="symbol">◷</span></div><div class="card metric"><div><small>Smart Occupancy %</small><strong id="mLocked">0</strong></div><span class="symbol">▣</span></div></section>
+<section class="metrics" aria-label="Booking summary"><div class="card metric"><div><small>Monthly Confirmed Seats</small><strong id="mOpen">0</strong></div><span class="symbol">◉</span></div><div class="card metric"><div><small>Confirmed seats</small><strong id="mConfirmed">0</strong></div><span class="symbol">●</span></div><div class="card metric"><div><small>Booked Occupancy %</small><strong id="mReserved">0</strong></div><span class="symbol">◷</span></div><div class="card metric"><div><small>Smart Occupancy %</small><strong id="mLocked">0</strong></div><span class="symbol">▣</span></div></section>
 <section class="card calendar-card" aria-label="Weekly booking calendar"><div class="cal-head"><div class="calendar-title"><div class="section-label">Live weekly calendar</div><h2 id="weekTitle">Weekly overview</h2></div><div class="switches"><div class="switch-row"><span>Classic Smart</span><label class="switch" title="Classic Smart is always on"><input type="checkbox" checked disabled aria-label="Classic Smart always on"><span class="switch-track"></span></label><span class="always">ALWAYS ON</span></div><label class="switch-row">Everyday Booking <span class="switch"><input id="everyday" type="checkbox"><span class="switch-track"></span></span></label><label class="switch-row">Arvo Smart <span class="switch"><input id="arvo" type="checkbox"><span class="switch-track"></span></span></label><label class="switch-row">Night Smart <span class="switch"><input id="night" type="checkbox"><span class="switch-track"></span></span></label></div><div class="nav"><button class="btn btn-outline btn-icon" id="prevWeek" aria-label="Previous week">‹</button><span class="nav-date" id="weekRange"></span><button class="btn btn-outline btn-icon" id="nextWeek" aria-label="Next week">›</button></div></div><div class="calendar-scroll" tabindex="0" aria-label="Scrollable weekly calendar on small screens"><div class="calendar-with-rail"><aside class="time-rail" aria-label="Daily time bands"><div class="rail-spacer" aria-hidden="true"></div><div class="rail-band">Morning</div><div class="rail-band">Arvo</div><div class="rail-band">Night</div></aside><div class="week-grid" id="weekGrid"></div></div></div><div class="legend"><div class="legend-items"><span class="legend-item"><i class="seat confirmed"></i> Confirmed</span><span class="legend-item"><i class="seat pending"></i> Pending</span><span class="legend-item"><i class="seat hold"></i> Hold (10 min)</span><span class="legend-item"><i class="seat free"></i> Available</span><span class="legend-item"><i class="seat empty"></i> Not offered</span></div><div class="refresh"><span class="pulse"></span><span id="refreshLabel">Simulated live refresh · every 15s</span></div></div></section>
 <p class="footnote"><strong>Admin Calendar:</strong> Booking data is loaded from Supabase. Live Seats bookings and admin notes can also be managed for past departures.</p>
 </main>
@@ -670,6 +670,7 @@ body {
 
   let weekStart = monday(todayKey);
   let trips = [];
+  let monthlyConfirmedSeats = null;
   let slotDetails = [];
   let manualLocks = [];
   let privateAuthorizations = [];
@@ -1286,9 +1287,10 @@ body {
       return date >= weekStart && date <= end;
     });
 
-    $('mOpen').textContent = loaded && !loadError
-      ? visible.filter(t => Number(t.available_seats) > 0).length
-      : '—';
+    $('mOpen').textContent =
+      loaded && !loadError && monthlyConfirmedSeats !== null
+        ? monthlyConfirmedSeats
+        : '—';
 
     $('mConfirmed').textContent = loaded && !loadError
       ? visible.reduce((n, t) => n + Number(t.confirmed_seats || 0), 0)
@@ -1311,10 +1313,7 @@ body {
 
       const occupiedSeats = visible.reduce(
         (sum, trip) =>
-          sum +
-          (Number(trip.confirmed_seats) || 0) +
-          (Number(trip.pending_seats) || 0) +
-          (Number(trip.held_seats) || 0),
+          sum + (Number(trip.confirmed_seats) || 0),
         0
       );
 
@@ -2235,7 +2234,7 @@ const dayButton = event.target.closest('[data-day-lock]');
     if (event.data?.type === 'NEF_V4_REAL_DATA') {
       tripNoteIds = new Set(event.data.tripNoteIds || []);
       calendarNoteKeys = new Set(event.data.calendarNoteKeys || []);
-      trips = Array.isArray(event.data.trips) ? event.data.trips : [];
+      monthlyConfirmedSeats = event.data.monthlyConfirmedSeats ?? null;
       slotDetails = Array.isArray(event.data.slotDetails)
         ? event.data.slotDetails
         : [];
