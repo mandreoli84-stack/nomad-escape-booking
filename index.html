@@ -2296,7 +2296,7 @@
 
           const { action, slotDate, slotName } = event.data;
 
-          if (!["lock", "unlock", "private-unlock"].includes(action)) return;
+          if (!["lock", "unlock", "private-unlock", "private-delete"].includes(action)) return;
           if (!["morning", "arvo", "night"].includes(slotName)) return;
           if (typeof slotDate !== "string" ||
               !/^\d{4}-\d{2}-\d{2}$/.test(slotDate)) return;
@@ -2312,13 +2312,15 @@
             day: "2-digit"
           }).format(new Date());
 
-          if (slotDate < canaryToday) return;
+          if (slotDate < canaryToday && action !== "private-delete") return;
 
           const slotLabel = {
             morning: "Morning",
             arvo: "Arvo",
             night: "Night"
           }[slotName];
+
+          const isPrivateDelete = action === "private-delete";
 
           const isPrivateUnlock = action === "private-unlock";
 
@@ -2327,9 +2329,9 @@
             event.data.privateType === "guest";
 
           const missingPrivateAuthorization =
-            isPrivateUnlock &&
+            (isPrivateUnlock || isPrivateDelete) &&
             (!event.data.authorizationId ||
-             !["guest", "partner"].includes(event.data.privateType));
+            !["guest", "partner"].includes(event.data.privateType));
 
              if (missingPrivateAuthorization) {
             iframe.contentWindow.postMessage({
@@ -2341,45 +2343,49 @@
           }
 
           const approved = await nomadConfirmAction(
-            isGuestPrivateUnlock && !event.data.privateBooked
-              ? "CONFIRM PRIVATE GUEST UNLOCK"
-              : isGuestPrivateUnlock
-                ? "CONFIRM PRIVATE GUEST CANCELLATION"
-                : isPrivateUnlock
-                  ? "CONFIRM PRIVATE CANCELLATION"
-                  : action === "lock"
-                    ? "CONFIRM LOCK"
-                    : "CONFIRM UNLOCK",
-            `${slotDate}\n${slotLabel}\nMain van\n\n` +
-            (isGuestPrivateUnlock && !event.data.privateBooked
-              ? "This Private Guest is AUTHORIZED but has no booking.\n\n" +
-                "The authorization and its reserved vehicle slots " +
-                "will be permanently removed.\n\n" +
-                "No Santander payment check is required.\n\n" +
-                "Do you confirm?"
+            isPrivateDelete
+              ? "CONFIRM PRIVATE BOOKING DELETE"
+              : isGuestPrivateUnlock && !event.data.privateBooked
+                ? "CONFIRM PRIVATE GUEST UNLOCK"
                 : isGuestPrivateUnlock
-              ? "WARNING: PERMANENT DELETION\n\n" +
-                "The Private Guest booking, authorization, vehicle " +
-                "locks and exclusive customer data will be permanently " +
-                "deleted if all database safety checks pass.\n\n" +
-                "Make sure any Santander payment link has been " +
-                "disabled externally before continuing.\n\n" +
-                "Financial records requiring retention remain protected.\n\n" +
-                "THIS ACTION CANNOT BE UNDONE.\n\n" +
+                  ? "CONFIRM PRIVATE GUEST CANCELLATION"
+                  : isPrivateUnlock
+                    ? "CONFIRM PRIVATE CANCELLATION"
+                    : action === "lock"
+                      ? "CONFIRM LOCK"
+                      : "CONFIRM UNLOCK",
+            `${slotDate}\n${slotLabel}\nMain van\n\n` +
+            (isPrivateDelete
+              ? "This Private booking will be cancelled and " +
+                "all associated vehicle slots will be released.\n\n" +
+                "The booking will be excluded from Statistics & Accounting.\n\n" +
+                "Original financial records will be retained.\n\n" +
+                "No automatic refund will be issued.\n\n" +
                 "Do you confirm?"
-                : isPrivateUnlock
-                  ? "WARNING: PERMANENT DELETION\n\n" +
-                    "If this Private has already been booked, the VP booking, " +
-                    "its authorization and associated customer data will be " +
-                    "permanently deleted from the database, provided there " +
-                    "are no protected payment records.\n\n" +
-                    "If it has not been booked, only the authorization " +
-                    "and its reserved slots will be removed.\n\n" +
-                    "THIS ACTION CANNOT BE UNDONE.\n\n" +
-                    "Do you want to continue?"
-                  : action === "lock"
-                    ? "Block new bookings for this time slot?"
-                    : "Remove the manual block from this time slot?")
+              : isGuestPrivateUnlock && !event.data.privateBooked
+                ? "This Private Guest is AUTHORIZED but has no booking.\n\n" +
+                  "The authorization and its reserved vehicle slots " +
+                  "will be permanently removed.\n\n" +
+                  "No Santander payment check is required.\n\n" +
+                  "Do you confirm?"
+              : isGuestPrivateUnlock
+                ? "WARNING: PERMANENT DELETION\n\n" +
+                  "The Private Guest booking, authorization, vehicle " +
+                  "locks and exclusive customer data will be permanently " +
+                  "deleted if all database safety checks pass.\n\n" +
+                  "Make sure any Santander payment link has been " +
+                  "disabled externally before continuing.\n\n" +
+                  "Financial records requiring retention remain protected.\n\n" +
+                  "THIS ACTION CANNOT BE UNDONE.\n\n" +
+                  "Do you confirm?"
+              : isPrivateUnlock
+                ? "The Private authorization and its reserved slots " +
+                  "will be permanently removed.\n\n" +
+                  "THIS ACTION CANNOT BE UNDONE.\n\n" +
+                  "Do you want to continue?"
+              : action === "lock"
+                ? "Block new bookings for this time slot?"
+                : "Remove the manual block from this time slot?")
           );
 
           if (!approved) {
@@ -2407,21 +2413,27 @@
             }
 
             const { data, error } = await supabaseClient.rpc(
-              isGuestPrivateUnlock && event.data.privateBooked
-                ? "admin_unlock_private_guest_booking"
-                : action === "lock"
-                  ? "admin_lock_vehicle_slot"
-                  : "admin_unlock_vehicle_slot",
-              isGuestPrivateUnlock && event.data.privateBooked
+              isPrivateDelete
+                ? "admin_delete_private_booking"
+                : isGuestPrivateUnlock && event.data.privateBooked
+                  ? "admin_unlock_private_guest_booking"
+                  : action === "lock"
+                    ? "admin_lock_vehicle_slot"
+                    : "admin_unlock_vehicle_slot",
+              isPrivateDelete
                 ? {
-                    p_authorization_id: event.data.authorizationId,
-                    p_confirm_no_payments: true
+                    p_authorization_id: event.data.authorizationId
                   }
-                : {
-                    p_vehicle_id: "1cf3b533-271c-42a2-8569-2ab12c0e2e20",
-                    p_slot_date: slotDate,
-                    p_slot_name: slotName
-                  }
+                : isGuestPrivateUnlock && event.data.privateBooked
+                  ? {
+                      p_authorization_id: event.data.authorizationId,
+                      p_confirm_no_payments: true
+                    }
+                  : {
+                      p_vehicle_id: "1cf3b533-271c-42a2-8569-2ab12c0e2e20",
+                      p_slot_date: slotDate,
+                      p_slot_name: slotName
+                    }
             );
 
             if (error) throw error;
@@ -2431,11 +2443,13 @@
               : data?.result;
 
             const expectedResults =
-              isGuestPrivateUnlock && event.data.privateBooked
-                ? ["PRIVATE_GUEST_BOOKING_DELETED"]
-                : action === "lock"
-                  ? ["LOCKED"]
-                  : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
+              isPrivateDelete
+                ? ["PRIVATE_BOOKING_CANCELLED"]
+                : isGuestPrivateUnlock && event.data.privateBooked
+                  ? ["PRIVATE_GUEST_BOOKING_DELETED"]
+                  : action === "lock"
+                    ? ["LOCKED"]
+                    : ["UNLOCKED", "PRIVATE_UNLOCKED", "PRIVATE_BOOKING_DELETED"];
 
             if (!expectedResults.includes(rpcResult)) {
               throw new Error(
