@@ -2937,7 +2937,8 @@
             slotsResult,
             locksResult,
             privateResult,
-            operationalResult
+            operationalResult,
+            monthlyResult
           ] = await Promise.all([
             supabaseClient.rpc(
               "admin_booking_overview_v4",
@@ -2958,6 +2959,9 @@
             supabaseClient.rpc(
               "admin_get_private_operational_times",
               { p_from: lockFrom, p_to: lockTo }
+            ),
+            supabaseClient.rpc(
+              "admin_monthly_confirmed_seats"
             )
           ]);
 
@@ -3022,6 +3026,9 @@
             iframe.contentWindow.postMessage({
               type: "NEF_V4_REAL_DATA",
               trips: seatsResult.data || [],
+              monthlyConfirmedSeats: monthlyResult.error
+                ? null
+                : Number(monthlyResult.data ?? 0),
               slotDetails: slotsResult.data || [],
               manualLocks: locksResult.data || [],
               privateAuthorizations: privateAuthorizationsWithStatus,
