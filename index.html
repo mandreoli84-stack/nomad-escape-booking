@@ -2938,7 +2938,9 @@
             locksResult,
             privateResult,
             operationalResult,
-            monthlyResult
+            monthlyResult,
+            monthlyOccupancyResult,
+            privateSeatsResult
           ] = await Promise.all([
             supabaseClient.rpc(
               "admin_booking_overview_v4",
@@ -2962,6 +2964,13 @@
             ),
             supabaseClient.rpc(
               "admin_monthly_confirmed_seats"
+            ),
+            supabaseClient.rpc(
+              "admin_monthly_booked_occupancy"
+            ),
+            supabaseClient.rpc(
+              "admin_private_confirmed_seats",
+              { p_from: from, p_to: to }
             )
           ]);
 
@@ -3029,6 +3038,12 @@
               monthlyConfirmedSeats: monthlyResult.error
                 ? null
                 : Number(monthlyResult.data ?? 0),
+              monthlyBookedOccupancy: monthlyOccupancyResult.error
+                ? null
+                : Number(monthlyOccupancyResult.data ?? 0),
+              privateConfirmedSeats: privateSeatsResult.error
+                ? null
+                : (privateSeatsResult.data || []),
               slotDetails: slotsResult.data || [],
               manualLocks: locksResult.data || [],
               privateAuthorizations: privateAuthorizationsWithStatus,
