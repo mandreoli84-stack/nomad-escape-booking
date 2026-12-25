@@ -13280,10 +13280,7 @@ async function downloadGuestBookingPDF() {
           money(data.booking_value);
 
         get("statistics-collected").textContent =
-          money(
-            Number(data.collected_cash_deposits || 0) +
-            Number(data.collected_balances || 0)
-          );
+          money(data.actual_revenue);
 
         get("statistics-outstanding").textContent =
           money(data.outstanding_balances);
@@ -13298,8 +13295,9 @@ async function downloadGuestBookingPDF() {
           `Business: ${data.business_bookings || 0}\n` +
           `Assisted: ${data.assisted_bookings || 0}`;
 
-        get("statistics-payments").textContent =
+          get("statistics-payments").textContent =
           `Cash deposits: ${money(data.collected_cash_deposits)}\n` +
+          `Card deposits: ${money(data.collected_card_deposits)}\n` +
           `Cash balances: ${money(data.cash_balances)}\n` +
           `Card balances: ${money(data.card_balances)}\n` +
           `Expected deposits: ${money(data.expected_deposits)}\n` +
