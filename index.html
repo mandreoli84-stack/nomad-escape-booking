@@ -13814,11 +13814,15 @@ async function downloadGuestBookingPDF() {
 
   window.addEventListener("pageshow", () => {
     try {
+      const isPartnerPath =
+        location.pathname.replace(/\/+$/, "") === "/partner";
+
       if (!location.hash && !location.search &&
           document.getElementById("screen-access").classList.contains("active") &&
-          (sessionStorage.getItem(SHARED_WA_DRAFT) ||
-           sessionStorage.getItem("nef_private_partner_draft_v1")) &&
-          localStorage.getItem("nomad_business_session_token")) {
+          (isPartnerPath ||
+           ((sessionStorage.getItem(SHARED_WA_DRAFT) ||
+             sessionStorage.getItem("nef_private_partner_draft_v1")) &&
+            localStorage.getItem("nomad_business_session_token")))) {
         selectAccessType("business");
       }
     } catch {}
