@@ -7524,11 +7524,21 @@ async function checkBusinessPassword() {
       (booking.accessType === "business" &&
        booking.adminV4PartnerBooking === true);
 
+    const directPartnerAccess =
+      location.pathname.replace(/\/+$/, "") === "/partner" &&
+      booking.accessType === "business" &&
+      !booking.adminV4PartnerBooking;
+
     ["tour-private-card", "tour-private-divider", "tour-back-button"]
       .forEach(elementId => {
         document.getElementById(elementId).style.display =
-          liveSeatsOnly ? "none" : "";
+          liveSeatsOnly ||
+          (directPartnerAccess && elementId === "tour-back-button")
+            ? "none" : "";
       });
+
+    document.getElementById("business-login-back").style.display =
+      directPartnerAccess ? "none" : "";
   const partnerLogoutButton =
     document.getElementById("partner-logout-button");
 
