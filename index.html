@@ -13827,7 +13827,7 @@ async function downloadGuestBookingPDF() {
       const isPartnerPath =
         location.pathname.replace(/\/+$/, "") === "/partner";
 
-      if (!location.hash && !location.search &&
+      if (!location.hash && (isPartnerPath || !location.search) &&
           document.getElementById("screen-access").classList.contains("active") &&
           (isPartnerPath ||
            ((sessionStorage.getItem(SHARED_WA_DRAFT) ||
