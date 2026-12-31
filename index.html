@@ -928,7 +928,18 @@
       min-height: calc(100dvh - 135px);
     }
 
+    html.direct-partner-entry #screen-access {
+      display: none;
+    }
   </style>
+
+  <script>
+    if (location.pathname.replace(/\/+$/, "") === "/partner" &&
+        !location.hash) {
+      document.documentElement.classList.add("direct-partner-entry");
+    }
+  </script>
+
 </head>
 
 <body>
