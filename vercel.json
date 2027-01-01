@@ -1,8 +1,12 @@
 {
-    "rewrites": [
-      {
-        "source": "/partner",
-        "destination": "/index.html"
-      }
-    ]
-  }
+  "rewrites": [
+    {
+      "source": "/partner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/guest",
+      "destination": "/index.html"
+    }
+  ]
+}

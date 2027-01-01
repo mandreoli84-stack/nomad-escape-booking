@@ -928,15 +928,24 @@
       min-height: calc(100dvh - 135px);
     }
 
-    html.direct-partner-entry #screen-access {
+    html.direct-partner-entry #screen-access,
+    html.direct-guest-entry #screen-access {
       display: none;
     }
   </style>
 
   <script>
-    if (location.pathname.replace(/\/+$/, "") === "/partner" &&
-        !location.hash) {
-      document.documentElement.classList.add("direct-partner-entry");
+    const directEntryPath =
+      location.pathname.replace(/\/+$/, "");
+
+    if (!location.hash) {
+      if (directEntryPath === "/partner") {
+        document.documentElement.classList.add("direct-partner-entry");
+      }
+
+      if (directEntryPath === "/guest") {
+        document.documentElement.classList.add("direct-guest-entry");
+      }
     }
   </script>
 
@@ -7540,11 +7549,17 @@ async function checkBusinessPassword() {
       booking.accessType === "business" &&
       !booking.adminV4PartnerBooking;
 
+        const directGuestAccess =
+      location.pathname.replace(/\/+$/, "") === "/guest" &&
+      booking.accessType === "guest" &&
+      !booking.adminLiveGuest;
+
     ["tour-private-card", "tour-private-divider", "tour-back-button"]
       .forEach(elementId => {
         document.getElementById(elementId).style.display =
           liveSeatsOnly ||
-          (directPartnerAccess && elementId === "tour-back-button")
+          ((directPartnerAccess || directGuestAccess) &&
+           elementId === "tour-back-button")
             ? "none" : "";
       });
 
@@ -13835,8 +13850,17 @@ async function downloadGuestBookingPDF() {
 
   window.addEventListener("pageshow", () => {
     try {
-      const isPartnerPath =
-        location.pathname.replace(/\/+$/, "") === "/partner";
+      const entryPath =
+        location.pathname.replace(/\/+$/, "");
+
+      const isPartnerPath = entryPath === "/partner";
+      const isGuestPath = entryPath === "/guest";
+
+      if (!location.hash && isGuestPath &&
+          document.getElementById("screen-access").classList.contains("active")) {
+        selectAccessType("guest");
+        return;
+      }
 
       if (!location.hash && (isPartnerPath || !location.search) &&
           document.getElementById("screen-access").classList.contains("active") &&
